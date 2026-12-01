@@ -36,8 +36,9 @@ describe("workspace shell", () => {
 });
 
 describe("prompt", () => {
-  it("asks for vessel gross tonnage among the estimate particulars", () => {
-    expect(INSTRUCTIONS).toMatch(/vessel name and gross tonnage \(GRT\)/);
+  it("asks only for missing particulars the requested charge needs", () => {
+    expect(INSTRUCTIONS).toMatch(/typically port, GRT and foreign or coastal status/);
+    expect(INSTRUCTIONS).toMatch(/never ask again for a stated value/);
   });
 
   it("dates turns in India time", () => {
