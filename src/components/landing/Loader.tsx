@@ -10,7 +10,7 @@ import { getLenis } from "./SmoothScroll";
 const MAX_WAIT = 8000;
 
 /**
- * First-load cover: the emblem fills from the waterline up as the hero's fonts and scene
+ * First-load cover: the emblem fills from the waterline up as the hero's fonts, ocean and harbour
  * settle, then the panel lifts away and the hero's entrance plays underneath it.
  */
 export function Loader() {
@@ -55,7 +55,7 @@ export function Loader() {
     }, el);
 
     document.fonts.ready.then(() => settle("fonts"));
-    const timeout = window.setTimeout(() => (["fonts", "scene"] as const).forEach(settle), MAX_WAIT);
+    const timeout = window.setTimeout(() => (["fonts", "ocean", "harbor"] as const).forEach(settle), MAX_WAIT);
     return () => {
       window.clearTimeout(timeout);
       ctx.revert();

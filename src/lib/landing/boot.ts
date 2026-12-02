@@ -2,7 +2,7 @@
  * First-load gate. The loader's emblem fills as each hero step settles, then lifts;
  * entrances (hero title, nav) wait on `booted` so they play as the page is revealed.
  */
-const STEPS = ["fonts", "scene"] as const;
+const STEPS = ["fonts", "ocean", "harbor"] as const;
 export type BootStep = (typeof STEPS)[number];
 
 const done = new Set<BootStep>();

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { saveDraft } from "@/lib/chat/draft";
-import { Icon, type IconName } from "./icons";
 
 /** Illustrative asks; the Mumbai figures match the design's Portia mock estimate. */
 const PROMPTS = [
@@ -66,47 +65,12 @@ function TextCascade({ text, className }: { text: string; className?: string }) 
   return <span ref={root} className={className} aria-hidden="true" />;
 }
 
-type Mode = "fast" | "thinking";
-const MODES: { id: Mode; label: string; icon: IconName; hint: string }[] = [
-  { id: "fast", label: "Fast", icon: "lightning", hint: "a quick estimate from the headline tariff" },
-  { id: "thinking", label: "Thinking", icon: "brain", hint: "works through every tariff line, rebate and surcharge" },
-];
-/** What a port call arrives with: proforma DAs, ship particulars, tariff extracts, scans. */
-const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*";
-
-const IMAGE = /^(PNG|JPE?G|GIF|WEBP|HEIC|AVIF|TIFF?)$/;
-
-type Attachment = { id: string; name: string; kind: string; size: string };
-
-/** What the hero's composer opens with, so it reads as a call being prepared. Removable like any other. */
-const SAMPLE_FILES: Attachment[] = [
-  { id: "sample:particulars", name: "Ship particulars.pdf", kind: "PDF", size: "186 KB" },
-  { id: "sample:orders", name: "Voyage orders.pdf", kind: "PDF", size: "94 KB" },
-];
-
-function attachment(file: File): Attachment {
-  const dot = file.name.lastIndexOf(".");
-  const kind = dot > 0 ? file.name.slice(dot + 1).toUpperCase().slice(0, 4) : "FILE";
-  const kb = file.size / 1024;
-  const size = kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
-  return { id: `${file.name}:${file.size}:${file.lastModified}`, name: file.name, kind, size };
-}
-
-/**
- * The hero's ask box: a full prompt composer whose placeholder cascades through example requests.
- * Attached files sit as cards over the field (it opens with two, as a call being prepared), and a
- * bar under it holds the attach button, the Fast / Thinking switch (the one choice users get; there
- * is no model picker) and send.
- */
+/** The hero's ask box: a frosted composer whose placeholder cascades through example requests. */
 export function Composer() {
   const [value, setValue] = useState("");
   const [sent, setSent] = useState(false);
   const [i, setI] = useState(0);
-  const [mode, setMode] = useState<Mode>("fast");
-  const [files, setFiles] = useState<Attachment[]>(SAMPLE_FILES);
-  const [dragging, setDragging] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (value || sent || prefersReducedMotion()) return;
@@ -114,36 +78,9 @@ export function Composer() {
     return () => window.clearInterval(id);
   }, [value, sent]);
 
-  const add = (list: FileList | null) => {
-    if (!list?.length) return;
-    const next = [...list].map(attachment);
-    setFiles((now) => [...now, ...next.filter((f) => !now.some((n) => n.id === f.id))]);
-    field.current?.focus();
-  };
-
   return (
     <form
-      id="estimate"
-      className={`composer input-glass${dragging ? " is-dragging" : ""}`}
-      // The whole box is the field: a press on its padding (or its foot, under the hero's near
-      // roofs) still lands the caret.
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget || !(e.target as HTMLElement).closest("button, textarea, input, label")) {
-          e.preventDefault();
-          field.current?.focus();
-        }
-      }}
-      onDragOver={(e) => {
-        if (sent || ![...e.dataTransfer.types].includes("Files")) return;
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragging(false);
-        if (!sent) add(e.dataTransfer.files);
-      }}
+      className="composer input-glass"
       onSubmit={(e) => {
         e.preventDefault();
         if (!value.trim()) {
@@ -151,38 +88,12 @@ export function Composer() {
           return;
         }
         // Carry the question into the app; signing in returns to /dashboard, which picks it up.
-        // Attachments stay behind: the app's composer takes uploads once the user is signed in.
         saveDraft(value);
         setSent(true);
         // The app has its own root layout, so this is a full page load.
         window.location.assign(new URL("/dashboard", window.location.origin).href);
       }}
     >
-      {files.length > 0 && (
-        <ul className="composer-files" aria-label="Attached files">
-          {files.map((f) => (
-            <li key={f.id} className="composer-file">
-              <Icon name={IMAGE.test(f.kind) ? "fileImage" : "fileText"} className="composer-file-icon" />
-              <span className="composer-file-text">
-                <span className="composer-file-name" title={f.name}>
-                  {f.name}
-                </span>
-                <span className="composer-file-meta">
-                  {f.kind}, {f.size}
-                </span>
-              </span>
-              <button
-                type="button"
-                className="composer-file-remove"
-                aria-label={`Remove ${f.name}`}
-                onClick={() => setFiles((now) => now.filter((n) => n.id !== f.id))}
-              >
-                <Icon name="x" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       <label className="sr-only" htmlFor="composer-input">
         Describe your port call
       </label>
@@ -194,9 +105,7 @@ export function Composer() {
           rows={1}
           value={value}
           disabled={sent}
-          // The visible placeholder is the cascade below; this one only keeps :placeholder-shown
-          // working, and a long one would wrap on a phone and stretch the field to two lines.
-          placeholder=" "
+          placeholder={sent ? THANKS : PROMPTS[0]}
           enterKeyHint="send"
           autoComplete="off"
           onChange={(e) => setValue(e.target.value)}
@@ -209,37 +118,11 @@ export function Composer() {
         />
         <TextCascade className="composer-placeholder" text={sent ? THANKS : PROMPTS[i]!} />
       </div>
-      <div className="composer-bar">
-        <button type="button" className="composer-tool" aria-label="Attach files" title="Attach files" disabled={sent} onClick={() => picker.current?.click()}>
-          <Icon name="plus" />
-        </button>
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          accept={ACCEPT}
-          hidden
-          tabIndex={-1}
-          onChange={(e) => {
-            add(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <fieldset className="composer-mode" disabled={sent} data-mode={mode}>
-          <legend className="sr-only">Mode</legend>
-          <span className="composer-mode-thumb" aria-hidden="true" />
-          {MODES.map((m) => (
-            <label key={m.id} className="composer-mode-option" title={`${m.label}: ${m.hint}`}>
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
-              <Icon name={m.icon} />
-              <span className="sr-only">{m.label}</span>
-            </label>
-          ))}
-        </fieldset>
-        <button type="submit" className="composer-send" aria-label="Get estimate" disabled={sent}>
-          <Icon name="arrowUp" />
-        </button>
-      </div>
+      <button type="submit" className="composer-send" aria-label="Get estimate" disabled={sent}>
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M10 15.5V4.5M10 4.5L5 9.5M10 4.5L15 9.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
     </form>
   );
 }
