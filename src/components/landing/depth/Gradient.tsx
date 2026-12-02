@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 import { gsap, ScrollTrigger } from "@/lib/landing/motion";
 
-// The secondary sheet's background, the whole viewport once the sheet covers it. Scroll moves it
+// The how-it-works slide's background, the whole viewport while the slide is pinned. Scroll moves it
 // along a journey `uJ` with one colour per stop: card (0), sea glass for the port (1.5), sand for
-// the vessel (2.5), wheat for the estimate (3.5), and card again by the footer (5). Each stop also
+// the vessel (2.5), wheat for the estimate (3.5), held from 4 as the slide leaves. Each stop also
 // carries two soft fields, a deeper and a paler tone of itself, that drift as the journey goes on,
 // warped a little so they never read as circles. Dithered so the long, faint ramps never band.
 const FRAG = `
@@ -63,21 +63,19 @@ const RES = 0.5;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 /**
- * A sticky full-viewport canvas behind everything in the sheet. The journey is keyed to the depth
- * section: its colour arrives as the section does, changes stop with the figure's three layers,
- * and leaves again across the harbour strip toward the footer. It draws only while its value is
- * still easing toward the scroll position and the sheet is on screen.
+ * The canvas behind the how-it-works slide, and only that slide: the sections after it keep the
+ * sheet's own card colour. The journey is keyed to the section: its colour arrives as the section
+ * does, changes across the takeover and holds while the slide shrinks away. It draws only while its
+ * value is still easing toward the scroll position and the section is on screen.
  */
 export function SheetGradient() {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const cv = canvas.current;
-    const sheet = cv?.parentElement?.parentElement;
-    const section = sheet?.querySelector<HTMLElement>(".depth");
-    const track = sheet?.querySelector<HTMLElement>("[data-track]");
-    const strip = sheet?.querySelector<HTMLElement>("[data-strip]");
-    if (!cv || !sheet || !section || !track) return;
+    const section = cv?.closest<HTMLElement>(".depth");
+    const track = section?.querySelector<HTMLElement>("[data-track]");
+    if (!cv || !section || !track) return;
     const gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
     if (!gl) {
       cv.parentElement?.classList.add("is-static");
@@ -107,19 +105,18 @@ export function SheetGradient() {
     const uJ = gl.getUniformLocation(prog, "uJ");
 
     // Scroll positions (window scrollY) where the journey reaches each stop; measured on refresh.
-    let at = { in0: 0, in1: 1, track0: 1, track1: 2, out1: 3 };
+    let at = { in0: 0, in1: 1, track0: 1, track1: 2 };
     const measure = () => {
       const y = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
       const vh = window.innerHeight;
       const t0 = y(track) - vh * 0.7;
       const t1 = y(track) + track.offsetHeight - vh;
-      const end = strip ? y(strip) + strip.offsetHeight - vh * 0.35 : t1 + vh;
-      at = { in0: y(section) - vh, in1: t0, track0: t0, track1: t1, out1: Math.max(end, t1 + 1) };
+      at = { in0: y(section) - vh, in1: t0, track0: t0, track1: Math.max(t1, t0 + 1) };
     };
     const journey = (s: number) => {
       if (s <= at.in1) return 1 * clamp((s - at.in0) / (at.in1 - at.in0 || 1), 0, 1);
       if (s <= at.track1) return 1 + 3 * clamp((s - at.track0) / (at.track1 - at.track0 || 1), 0, 1);
-      return 4 + clamp((s - at.track1) / (at.out1 - at.track1), 0, 1);
+      return 4;
     };
 
     let target = 0;
@@ -165,7 +162,7 @@ export function SheetGradient() {
     };
 
     const st = ScrollTrigger.create({
-      trigger: sheet,
+      trigger: section,
       start: "top bottom",
       end: "bottom top",
       onUpdate: () => {
@@ -183,7 +180,7 @@ export function SheetGradient() {
       if (visible) start();
       else stop();
     });
-    io.observe(sheet);
+    io.observe(section);
     const ro = new ResizeObserver(resize);
     ro.observe(cv);
     measure();
@@ -200,7 +197,7 @@ export function SheetGradient() {
   }, []);
 
   return (
-    <div className="sheet-bg" aria-hidden="true">
+    <div className="depth-bg" aria-hidden="true">
       <canvas ref={canvas} />
     </div>
   );

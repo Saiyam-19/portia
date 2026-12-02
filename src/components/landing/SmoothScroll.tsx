@@ -2,6 +2,7 @@
 
 import Lenis from "lenis";
 import { useEffect } from "react";
+import { routeAnchors } from "@/lib/landing/anchors";
 import { gsap, prefersReducedMotion, ScrollTrigger } from "@/lib/landing/motion";
 
 let lenis: Lenis | null = null;
@@ -9,6 +10,8 @@ export const getLenis = () => lenis;
 
 /** Kaiko's scroll engine: Lenis on the window, driven by the GSAP ticker, feeding ScrollTrigger. */
 export function SmoothScroll() {
+  // In-page links glide through Lenis (or jump, without it) to where their targets lie.
+  useEffect(() => routeAnchors(), []);
   useEffect(() => {
     if (prefersReducedMotion()) {
       // Every timed tween resolves on its first frames; scrubbed scenes still follow the scroll.
