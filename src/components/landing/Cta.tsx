@@ -8,7 +8,7 @@ import { LogoMark } from "./Logo";
 export function Cta() {
   const [sent, setSent] = useState(false);
   return (
-    <section className="cta">
+    <section className="cta" id="access">
       <div className="cta-card">
         <img className="cta-photo" src="/media/cta.webp" alt="" loading="lazy" decoding="async" />
         <div className="cta-body">

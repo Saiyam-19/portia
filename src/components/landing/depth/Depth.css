@@ -1,0 +1,704 @@
+/* ── How it works: a horizontal scroll takeover ──────────────────────────────
+   The slide sticks while the row of cards crosses it (Depth.tsx sets the track's height and the
+   row's transform). Cards after Aside's feature cards: a soft colour field with large blurred
+   shapes, one crisp white fragment of the product on it, and a caption under it. */
+.depth {
+  --gut: max(8.333vw, (100vw - 1320px) / 2);
+  --ch: clamp(260px, 41svh, 368px); /* the colour field's height */
+  --cw: calc(var(--ch) * 1.25);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.depth-track {
+  position: relative;
+  height: 100svh;
+}
+/* Corner radii, both registered so tweening them restyles the slide alone: --sheet-r is the
+   sheet's top corners as it rises out of the hero (Hero.tsx); --slide-r rounds every corner as the
+   slide scrolls away shrinking (Depth.tsx). */
+@property --slide-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.depth-slide {
+  --sheet-r: 24px;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(28px, 5svh, 56px);
+  height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  /* A clip, not overflow + radius: the canvas inside is composited and would escape a radius. */
+  clip-path: inset(0 round max(var(--sheet-r), var(--slide-r)) max(var(--sheet-r), var(--slide-r)) var(--slide-r) var(--slide-r));
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+/* The section's own colour field (Gradient.tsx); the sections after it stay on the sheet's card. */
+.depth-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: #efe9d6; /* no WebGL */
+}
+.depth-bg canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.depth-bg.is-static canvas {
+  display: none;
+}
+
+/* Heading: the title left, the line under it right, on one baseline on wide screens. */
+.depth-head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 var(--gut);
+  padding-top: 56px; /* clears the nav */
+}
+.depth-title {
+  max-width: 14ch;
+  margin: 0;
+  font: 350 2rem/1 var(--font-heading);
+  letter-spacing: -0.01em;
+}
+.depth-sub {
+  max-width: 30ch;
+  margin: 0;
+  color: var(--muted);
+  font: 300 1.125rem/1.3 var(--font-body);
+}
+
+/* The row: starts at the page gutter and runs off the right; the last card ends at the gutter. */
+.hw-row {
+  position: relative;
+  display: flex;
+  gap: 20px;
+  padding-left: var(--gut);
+  will-change: transform;
+}
+.hw-rail {
+  position: relative;
+  width: 160px;
+  height: 2px;
+  margin-left: var(--gut);
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgba(var(--charcoal-rgb), 0.1);
+}
+.hw-thumb {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--charcoal);
+  transform: scaleX(0.2);
+  transform-origin: 0 50%;
+}
+
+/* Reduced motion: a plain horizontal scroller with snap points, no takeover. */
+.depth.is-static .depth-track,
+.depth.is-static .depth-slide {
+  position: static;
+  height: auto;
+}
+.depth.is-static .depth-slide {
+  padding: 64px 0;
+}
+.depth.is-static .hw-row {
+  overflow-x: auto;
+  padding-right: var(--gut);
+  padding-bottom: 8px;
+  scroll-padding-left: var(--gut);
+  scroll-snap-type: x mandatory;
+}
+.depth.is-static .hw-card {
+  scroll-snap-align: start;
+}
+.depth.is-static .hw-rail {
+  display: none;
+}
+
+/* ── A card ───────────────────────────────────────────── */
+.hw-card {
+  flex: none;
+  width: var(--cw);
+  margin: 0;
+}
+.hw-ground {
+  position: relative;
+  height: var(--ch);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #b9b2a0; /* until the photo arrives */
+  color: var(--charcoal);
+  font: 400 13px/1.3 var(--font-body);
+  letter-spacing: -0.005em;
+  isolation: isolate;
+}
+/* The ground: a blurred, grainy sea (public/media/how). One grain over all five, so photos from
+   different cameras read as one set; it sits under the fragment, which stays crisp. */
+.hw-photo,
+.hw-photo img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+}
+.hw-photo img {
+  object-fit: cover;
+  user-select: none;
+}
+.hw-ground::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  opacity: 0.32;
+}
+.hw-cap {
+  max-width: 40ch;
+  margin: 16px 4px 0;
+  color: var(--muted);
+  font: 400 15px/1.45 var(--font-body);
+  text-wrap: pretty;
+}
+.hw-cap b {
+  color: var(--charcoal);
+  font-weight: 500;
+}
+
+/* ── Fragments ────────────────────────────────────────── */
+.hw-frag {
+  position: absolute;
+}
+.hw-frag svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.hw-mono,
+.hw-code,
+.hw-thead {
+  font-family: var(--font-mono);
+}
+/* One white surface, one shadow, everywhere in the row. */
+.hw-ports,
+.hw-vfield,
+.hw-blist,
+.hw-search,
+.hw-suggest,
+.hw-a,
+.hw-note {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(var(--charcoal-rgb), 0.05),
+    0 10px 28px -12px rgba(30, 40, 34, 0.28);
+}
+
+/* 1. Ports: a table hung off the right and bottom edges. */
+.hw-ports {
+  top: 40px;
+  right: 0;
+  bottom: 0;
+  left: 32px;
+  overflow: hidden;
+  border-radius: 12px 0 0 0;
+}
+.hw-thead,
+.hw-trow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 0 16px;
+}
+.hw-thead {
+  height: 36px;
+  background: rgba(var(--charcoal-rgb), 0.035);
+  color: var(--muted);
+  font-size: 12px;
+}
+.hw-thead span:last-child {
+  justify-self: end;
+}
+.hw-trow {
+  height: 46px;
+  border-top: 1px solid rgba(var(--charcoal-rgb), 0.06);
+  font-size: 14px;
+}
+.hw-port {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.hw-code {
+  flex: none;
+  width: 48px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hw-kind {
+  color: var(--muted);
+  font-size: 13px;
+}
+.hw-kind[data-kind="Private"] {
+  color: var(--rust);
+}
+.hw-tick {
+  justify-self: end;
+  color: var(--sea);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.25s var(--ease),
+    scale 0.4s var(--ease);
+}
+.hw-tick[data-on] {
+  opacity: 1;
+  scale: 1;
+}
+
+/* 2. Berths: the vessel field and the berth list, both run off the left edge. */
+.hw-berths {
+  inset: 0;
+}
+.hw-vfield {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 82%;
+  height: 64px;
+  padding: 0 12px 0 28px;
+  border-radius: 0 14px 14px 0;
+}
+.hw-vname {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.hw-vmeta {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hw-vbtn {
+  display: grid;
+  grid-column: 3;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 10px;
+  background: #5f6a63;
+  color: #fff;
+}
+.hw-blist {
+  position: absolute;
+  top: 124px;
+  bottom: 0;
+  left: 0;
+  width: 90%;
+  padding-top: 4px;
+  border-radius: 0 14px 0 0;
+}
+.hw-berth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name fit" "depth fit";
+  align-items: center;
+  row-gap: 2px;
+  padding: 14px 20px 14px 28px;
+}
+.hw-berth + .hw-berth {
+  border-top: 1px solid rgba(var(--charcoal-rgb), 0.06);
+}
+.hw-bname {
+  grid-area: name;
+  font-size: 16px;
+}
+.hw-bdepth {
+  grid-area: depth;
+  color: var(--muted);
+}
+.hw-fit {
+  display: grid;
+  grid-area: fit;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(176, 87, 58, 0.12);
+  color: var(--rust);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.25s var(--ease),
+    scale 0.4s var(--ease);
+}
+.hw-fit[data-fits] {
+  background: rgba(79, 111, 106, 0.14);
+  color: var(--sea);
+}
+.hw-fit[data-on] {
+  opacity: 1;
+  scale: 1;
+}
+.hw-fit svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* 3. Vessels: a search field and its register suggestions. */
+.hw-vessels {
+  top: 56px;
+  right: 36px;
+  left: 36px;
+}
+.hw-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.hw-typed {
+  color: var(--charcoal);
+}
+.hw-search[data-typing] .hw-typed::after {
+  content: "";
+  display: inline-block;
+  width: 1.5px;
+  height: 17px;
+  margin-left: 1px;
+  vertical-align: -3px;
+  background: var(--charcoal);
+  animation: hw-caret 1s steps(1) infinite;
+}
+@keyframes hw-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.hw-suggest {
+  margin-top: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  opacity: 0;
+  translate: 0 -4px;
+  transition:
+    opacity 0.25s var(--ease),
+    translate 0.35s var(--ease);
+}
+.hw-suggest[data-on] {
+  opacity: 1;
+  translate: 0 0;
+}
+.hw-sug {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  transition: background-color 0.3s var(--ease);
+}
+.hw-sug[data-picked] {
+  background: rgba(156, 184, 0, 0.14);
+}
+.hw-sug-icon {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(var(--charcoal-rgb), 0.05);
+  color: #5f6a63;
+}
+.hw-sug-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hw-sug-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.hw-sug-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 4. Ask: a question, and the agent's answer with choices. */
+.hw-ask {
+  top: 60px;
+  right: 32px;
+  left: 32px;
+  display: grid;
+  gap: 10px;
+}
+.hw-q,
+.hw-a,
+.hw-chips {
+  opacity: 0;
+  translate: 0 8px;
+  transition:
+    opacity 0.35s var(--ease),
+    translate 0.5s var(--ease);
+}
+.hw-q[data-on],
+.hw-a[data-on],
+.hw-chips[data-on] {
+  opacity: 1;
+  translate: 0 0;
+}
+.hw-q {
+  justify-self: end;
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--charcoal);
+  color: #f7f5ec;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.hw-a {
+  padding: 14px;
+  border-radius: 14px;
+}
+.hw-a-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.hw-a svg.hw-a-mark {
+  width: 16px;
+  height: 16px;
+}
+.hw-a p {
+  margin: 8px 0 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.hw-a b {
+  font-weight: 500;
+}
+.hw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hw-chip {
+  padding: 7px 11px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(var(--charcoal-rgb), 0.14);
+  font-size: 12.5px;
+  line-height: 1;
+  transition: scale 0.2s var(--ease);
+}
+.hw-chip:first-child {
+  background: var(--charcoal);
+  box-shadow: none;
+  color: #f7f5ec;
+}
+.hw-chip[data-pressed] {
+  animation: hw-press 0.4s var(--ease);
+}
+@keyframes hw-press {
+  40% {
+    scale: 0.95;
+  }
+}
+.hw-chip-quiet {
+  color: var(--muted);
+}
+
+/* 5. Kept current: revision notices, the newest arriving on top and carrying the rest down. */
+.hw-notes {
+  top: 72px;
+  right: 32px;
+  left: 32px;
+  display: grid;
+  gap: 8px;
+  translate: 0 -66px;
+  transition: translate 0.6s var(--ease);
+}
+.hw-notes[data-on] {
+  translate: 0 0;
+}
+.hw-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 14px;
+  border-radius: 12px;
+}
+.hw-note:first-child {
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity 0.4s 0.15s var(--ease),
+    scale 0.6s 0.15s var(--ease);
+}
+.hw-notes[data-on] .hw-note:first-child {
+  opacity: 1;
+  scale: 1;
+}
+.hw-note-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(179, 147, 70, 0.16);
+  color: #7a6228;
+}
+.hw-note-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hw-note-who {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hw-note-what,
+.hw-note-when {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.hw-note-when {
+  align-self: start;
+  padding-top: 13px;
+}
+
+/* ── Sizes ────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .depth {
+    --gut: 16px;
+    --ch: min(300px, 38svh);
+    --cw: min(340px, 100vw - 48px);
+  }
+  .depth-head {
+    padding-top: 64px;
+  }
+  .hw-row {
+    gap: 12px;
+  }
+  .hw-cap {
+    font-size: 14px;
+  }
+  .hw-ports {
+    top: 28px;
+    left: 20px;
+  }
+  .hw-thead,
+  .hw-trow {
+    grid-template-columns: minmax(0, 1fr) 68px 20px;
+    gap: 8px;
+    padding: 0 14px 0 12px;
+  }
+  .hw-trow {
+    height: 42px;
+    font-size: 13px;
+  }
+  .hw-code,
+  .hw-thead span:last-child {
+    display: none;
+  }
+  .hw-vfield {
+    top: 28px;
+    width: 92%;
+    padding-left: 20px;
+  }
+  .hw-vmeta {
+    display: none;
+  }
+  .hw-blist {
+    top: 104px;
+    width: 92%;
+  }
+  .hw-berth {
+    padding: 8px 16px 8px 20px;
+  }
+  .hw-vessels,
+  .hw-ask,
+  .hw-notes {
+    right: 16px;
+    left: 16px;
+  }
+  .hw-vessels,
+  .hw-ask {
+    top: 20px;
+  }
+  .hw-notes {
+    top: 40px;
+  }
+  .hw-q,
+  .hw-a p {
+    font-size: 13px;
+  }
+}
+@media (min-width: 768px) {
+  .depth-title {
+    font-size: 2.5rem;
+  }
+  .depth-sub {
+    font-size: 1.375rem;
+  }
+}
+@media (min-width: 1024px) {
+  .depth-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 48px;
+    padding-top: 40px;
+  }
+  .depth-sub {
+    padding-bottom: 6px;
+  }
+}
+@media (min-width: 1366px) {
+  .depth-title {
+    font-size: 3.5rem;
+  }
+  .depth-sub {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-ground *,
+  .hw-ground *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+  }
+}
