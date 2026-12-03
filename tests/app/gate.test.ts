@@ -16,6 +16,11 @@ describe("Convex deployment gate", () => {
     vi.stubEnv("PORTIA_ENABLED", "true");
     vi.stubEnv("CONVEX_SITE_URL", "https://other.convex.site");
     expect(portiaEnabled()).toBe(false);
+    vi.stubEnv("PORTIA_CONVEX_DEPLOYMENT", "local-team_one-app");
+    vi.stubEnv("CONVEX_SITE_URL", "http://127.0.0.1:3213");
+    expect(portiaEnabled()).toBe(true);
+    vi.stubEnv("CONVEX_SITE_URL", "https://local-team_one-app.convex.site");
+    expect(portiaEnabled()).toBe(false);
   });
 
   it("admits allowlisted emails in private mode and fresh ones in basic mode", () => {

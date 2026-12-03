@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeploymentUrl } from "../../convex/lib/gate";
 
 /** Validated runtime configuration shared by auth, chat and agent routes. */
 export function serverConfig() {
@@ -7,8 +8,8 @@ export function serverConfig() {
   const convexSiteUrl = process.env.NEXT_PUBLIC_CONVEX_SITE_URL;
   const serverSecret = process.env.PORTIA_SERVER_SECRET;
   const siteUrl = process.env.SITE_URL;
-  if (process.env.PORTIA_ENABLED !== "true" || !deployment || !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(deployment) ||
-      convexUrl !== `https://${deployment}.convex.cloud` || convexSiteUrl !== `https://${deployment}.convex.site` ||
+  if (process.env.PORTIA_ENABLED !== "true" || !convexUrl || !convexSiteUrl ||
+      !isDeploymentUrl(deployment, convexUrl, "cloud") || !isDeploymentUrl(deployment, convexSiteUrl, "site") ||
       !serverSecret || serverSecret.length < 32 || !siteUrl) {
     throw new Error("Portia runtime configuration is invalid.");
   }
