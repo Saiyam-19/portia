@@ -44,7 +44,6 @@ export type FormDefinition = FormInput & { toolCallId: string };
 export const chatRequestSchema = z.object({
   conversationId: z.string().min(1).max(200),
   requestId: z.string().uuid(),
-  modelAlias: modelAliasSchema,
   message: z.string().trim().max(4_000).optional(),
   attachmentIds: z.array(z.string().min(1).max(100)).max(MAX_TURN_ATTACHMENTS).optional(),
   formResponse: z.object({

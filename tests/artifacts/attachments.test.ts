@@ -5,7 +5,7 @@ import { chatRequestSchema } from '../../src/lib/chat/contracts';
 const file = { id: 'artifact123', name: 'Contract.pdf', mimeType: 'application/pdf', size: 100, revision: 1 };
 
 it('accepts an attachment-only turn and rejects an empty turn', () => {
-  const base = { conversationId: 'conversation1', requestId: crypto.randomUUID(), modelAlias: 'model-1' };
+  const base = { conversationId: 'conversation1', requestId: crypto.randomUUID() };
   expect(chatRequestSchema.safeParse({ ...base, attachmentIds: [file.id] }).success).toBe(true);
   expect(chatRequestSchema.safeParse(base).success).toBe(false);
 });

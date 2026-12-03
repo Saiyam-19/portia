@@ -11,7 +11,6 @@ import { readEvents, responseError } from '@/lib/chat/stream-client'
 import type { ChatModel } from '@/lib/chat-model'
 import Message from './message'
 import Composer from './composer'
-import ModelSelector from './model-selector'
 import WorkspaceHeader from '@/components/dashboard/workspace-header'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -76,8 +75,8 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const removeConversation = useMutation(api.conversations.remove)
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<ArtifactRef[]>([])
-  const [selectedModel, selectModel] = useState<ChatModel>()
-  const model = selectedModel ?? (initialMessage && conversation?.state === 'idle' && !history.results.length ? initialModel : conversation?.modelAlias ?? initialModel)
+  // A conversation keeps the model it was created with: switching would restart its prompt cache.
+  const model = conversation?.modelAlias ?? initialModel
   const [streamed, setLive] = useState<Live | null>(null)
   const [localError, setLocalError] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -136,7 +135,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     return () => clearTimeout(timer)
   }, [conversation, live, follow])
 
-  const submit = useCallback(async (request: Omit<ChatRequest, 'conversationId' | 'requestId' | 'modelAlias'>, prompt: string, options: { showPrompt: boolean; requestId?: string; restore?: string; attachments?: ArtifactRef[] }) => {
+  const submit = useCallback(async (request: Omit<ChatRequest, 'conversationId' | 'requestId'>, prompt: string, options: { showPrompt: boolean; requestId?: string; restore?: string; attachments?: ArtifactRef[] }) => {
     if (!conversation || sending.current) return
     sending.current = true
     reconnects.current = 0
@@ -146,7 +145,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...request, conversationId: conversation.id, requestId, modelAlias: model } satisfies ChatRequest),
+        body: JSON.stringify({ ...request, conversationId: conversation.id, requestId } satisfies ChatRequest),
       })
       if (!response.ok) {
         setLocalError(await responseError(response, 'Couldn’t send. Please try again.'))
@@ -163,7 +162,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     } finally {
       sending.current = false
     }
-  }, [conversation, model, follow])
+  }, [conversation, follow])
 
   const send = useCallback(async (text: string, requestId?: string) => {
     const message = text.trim()
@@ -254,8 +253,8 @@ export default function ChatView({ conversationId, initialMessage, initialReques
         <div className="relative shrink-0 px-5 pb-4">
           {showScrollDown && <Button variant="outline" size="icon-lg" className="absolute -top-12 left-1/2 -translate-x-1/2 rounded-full bg-background" aria-label="Scroll to latest message" onClick={scrollToBottom}><ArrowDown aria-hidden="true" /></Button>}
           <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-10 bg-gradient-to-b from-transparent to-page" /><div className="relative mx-auto w-full max-w-[700px]">
-            {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.<ModelSelector value={model} onChange={selectModel} disabled={running} /></div>}
-            <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} onModelChange={selectModel} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
+            {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.</div>}
+            <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
             <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-3">Estimates come from bundled tariff schedules — confirm with the port authority before invoicing.</p>
             {confirmDelete && <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span>Delete this conversation and its messages?</span><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Deleting…' : 'Delete'}</Button><Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep conversation</Button></div>}
           </div>

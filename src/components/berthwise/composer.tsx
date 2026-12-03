@@ -42,11 +42,19 @@ function detectMenu(value: string, caret: number): Menu {
   return null
 }
 
-function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange: (m: ChatModel) => void; disabled?: boolean }) {
+function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange?: (m: ChatModel) => void; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
   useDismiss(open, () => setOpen(false), [anchor])
   const current = MODELS.find((m) => m.id === model)!
+  if (!onChange) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 text-sm text-ink-2" title="A chat keeps the model it started with">
+        <current.icon className="size-3.5 text-ink-3" strokeWidth={2} />
+        {current.name}
+      </span>
+    )
+  }
   return (
     <div ref={anchor} className="relative">
       <Button
@@ -101,7 +109,7 @@ export const Composer = forwardRef<
     disabled?: boolean
     busy: boolean
     model: ChatModel
-    onModelChange: (m: ChatModel) => void
+    onModelChange?: (m: ChatModel) => void
     onSend: (text: string) => void
     onStop: () => void
     placeholder?: string

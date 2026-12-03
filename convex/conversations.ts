@@ -189,7 +189,6 @@ export const claimTurn = mutation({
   args: {
     conversationId: v.id("conversations"),
     requestId: v.string(),
-    modelAlias: vModelAlias,
     message: v.optional(v.string()),
     attachmentIds: v.optional(v.array(v.id('artifacts'))),
     formResponse: v.optional(v.object({
@@ -269,7 +268,6 @@ export const claimTurn = mutation({
       state: "running",
       activeTurnId: turnId,
       pendingForm: undefined,
-      modelAlias: args.modelAlias,
       nextOrder: conversation.nextOrder + 1,
       updatedAt: now,
       artifactIds: available.map(file => file!._id),
@@ -279,7 +277,7 @@ export const claimTurn = mutation({
     await ctx.scheduler.runAfter(TURN_EXPIRY_MS, internal.agent.expireTurn, { turnId });
     return {
       replayed: false, turnId, requestId: args.requestId, conversationId: conversation._id, ownerId,
-      fxSessionId: conversation.fxSessionId ?? null, modelAlias: args.modelAlias, status: "running" as const,
+      fxSessionId: conversation.fxSessionId ?? null, modelAlias: conversation.modelAlias, status: "running" as const,
       message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext,
     };
   },

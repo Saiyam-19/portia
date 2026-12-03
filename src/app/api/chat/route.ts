@@ -29,7 +29,6 @@ export async function POST(request: Request) {
     const claim = await authHelpers().fetchAuthMutation(api.conversations.claimTurn, {
       conversationId: body.conversationId as Id<"conversations">,
       requestId: body.requestId,
-      modelAlias: body.modelAlias,
       ...(body.message ? { message: body.message } : {}),
       ...(body.attachmentIds?.length ? { attachmentIds: body.attachmentIds as Id<'artifacts'>[] } : {}),
       ...(body.formResponse ? { formResponse: body.formResponse } : {}),
