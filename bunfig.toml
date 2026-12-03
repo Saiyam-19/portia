@@ -1,0 +1,3 @@
+[install]
+# 5 days, in seconds
+minimumReleaseAge = 432000
