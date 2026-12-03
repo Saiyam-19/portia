@@ -276,7 +276,10 @@ export function LightRays({
     maxRatio: clamp(maxDevicePixelRatio, 0.5, 3),
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  // Declared before the render loop's effect, so it sees each render's settings first.
+  useEffect(() => {
+    settingsRef.current = settings;
+  });
 
   useEffect(() => {
     pausedRef.current = paused;

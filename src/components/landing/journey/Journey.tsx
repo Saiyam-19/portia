@@ -6,6 +6,7 @@ import { Moment } from "./Moments";
 import { Panel } from "./Panel";
 import { Proforma, type Work } from "./Proforma";
 import { LINES, STEPS } from "./data";
+import { useReducedMotion } from "./kit/reduced-motion";
 import "./Journey.css";
 
 /*
@@ -19,6 +20,8 @@ const DESK = "(min-width: 1200px) and (min-height: 600px) and (prefers-reduced-m
 const TICK = 620;
 const SETTLE = 420;
 const IDLE: Work = { phase: "idle", ticked: 0 };
+const DONE: Work = { phase: "done", ticked: LINES.length };
+const ALL_SEEN = STEPS.map(() => true);
 
 /** Berthwise checks the lines one by one, then calls the proforma ready. */
 function useWork() {
@@ -39,7 +42,7 @@ function useWork() {
     [stop],
   );
   useEffect(() => stop, [stop]);
-  return [work, run, setWork] as const;
+  return [work, run] as const;
 }
 
 const Title = ({ id }: { id?: string }) => (
@@ -56,21 +59,19 @@ const DarkTitle = () => (
 const DarkSub = () => <p className="jr-dark-sub">Every line lands with the clause it came from.</p>;
 
 function Pinned() {
-  const refs = {
-    runway: useRef<HTMLDivElement>(null),
-    pin: useRef<HTMLDivElement>(null),
-    room: useRef<HTMLDivElement>(null),
-    stage: useRef<HTMLDivElement>(null),
-    frame: useRef<HTMLDivElement>(null),
-    lofi: useRef<HTMLDivElement>(null),
-    lofiBody: useRef<HTMLDivElement>(null),
-    rows: useRef<HTMLDivElement>(null),
-    zone: useRef<HTMLDivElement>(null),
-    darkHead: useRef<HTMLDivElement>(null),
-    doc: useRef<HTMLDivElement>(null),
-    slots: useRef<HTMLDivElement>(null),
-    fly: useRef<HTMLDivElement>(null),
-  };
+  const runway = useRef<HTMLDivElement>(null);
+  const pin = useRef<HTMLDivElement>(null);
+  const room = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const lofi = useRef<HTMLDivElement>(null);
+  const lofiBody = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const darkHead = useRef<HTMLDivElement>(null);
+  const doc = useRef<HTMLDivElement>(null);
+  const slots = useRef<HTMLDivElement>(null);
+  const fly = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(-1);
   const [reached, setReached] = useState(-1);
   const [work, runWork] = useWork();
@@ -83,6 +84,7 @@ function Pinned() {
       stop?.();
       stop = null;
       if (!mq.matches) return;
+      const refs = { runway, pin, room, stage, frame, lofi, lofiBody, rows, zone, darkHead, doc, slots, fly };
       const els = Object.fromEntries(Object.entries(refs).map(([k, r]) => [k, r.current])) as unknown as Parameters<typeof drive>[0];
       if (Object.values(els).some((e) => !e)) return;
       stop = drive(els, {
@@ -111,13 +113,13 @@ function Pinned() {
 
   return (
     <div className="jr-desk">
-      <div ref={refs.runway} className="jr-runway">
-        <div ref={refs.pin} className="jr-pin">
-          <div ref={refs.room} className="jr-room" aria-hidden="true" />
-          <div ref={refs.stage} className="jr-stage" aria-hidden="true">
+      <div ref={runway} className="jr-runway">
+        <div ref={pin} className="jr-pin">
+          <div ref={room} className="jr-room" aria-hidden="true" />
+          <div ref={stage} className="jr-stage" aria-hidden="true">
             <Panel step={step} reached={reached} />
           </div>
-          <div ref={refs.frame} className="jr-frame" data-orbit-target>
+          <div ref={frame} className="jr-frame" data-orbit-target>
             <div className="jr-frame-bg" data-backdrop />
             <div className="jr-frame-bar" data-backdrop>
               <i />
@@ -136,21 +138,21 @@ function Pinned() {
               <path data-head style={{ opacity: 0 }} />
             </svg>
           </div>
-          <div ref={refs.lofi} className="jr-lofi" aria-hidden="true">
-            <div ref={refs.lofiBody} className="jr-lofi-body" />
+          <div ref={lofi} className="jr-lofi" aria-hidden="true">
+            <div ref={lofiBody} className="jr-lofi-body" />
           </div>
           <div className="jr-dark">
-            <div ref={refs.darkHead} className="jr-dark-head">
+            <div ref={darkHead} className="jr-dark-head">
               <DarkTitle />
               <DarkSub />
             </div>
-            <div ref={refs.doc} className="jr-doc">
-              <Proforma work={work} slotsRef={refs.slots} />
+            <div ref={doc} className="jr-doc">
+              <Proforma work={work} slotsRef={slots} />
             </div>
           </div>
-          <div ref={refs.fly} className="jr-fly" aria-hidden="true" />
+          <div ref={fly} className="jr-fly" aria-hidden="true" />
         </div>
-        <div ref={refs.rows} className="jr-rows">
+        <div ref={rows} className="jr-rows">
           <div className="jr-rows-lead" />
           {STEPS.map((s, i) => (
             <div key={s.key} className="jr-row" data-row data-on={step === i || undefined}>
@@ -164,7 +166,7 @@ function Pinned() {
             </div>
           ))}
         </div>
-        <div ref={refs.zone} className="jr-zone" />
+        <div ref={zone} className="jr-zone" />
         <div className="jr-tail" />
       </div>
     </div>
@@ -173,19 +175,19 @@ function Pinned() {
 
 function Stacked() {
   const root = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState<boolean[]>(() => STEPS.map(() => false));
-  const [work, runWork, setWork] = useWork();
+  const reduced = useReducedMotion();
+  const [observed, setSeen] = useState<boolean[]>(() => STEPS.map(() => false));
+  const [running, runWork] = useWork();
+  // Reduced motion shows every step and the finished proforma at once.
+  const seen = reduced ? ALL_SEEN : observed;
+  const work = reduced ? DONE : running;
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
     const items = [...el.querySelectorAll<HTMLElement>("[data-feature]")];
     const doc = el.querySelector<HTMLElement>("[data-doc]");
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setSeen(STEPS.map(() => true));
-      setWork({ phase: "done", ticked: LINES.length });
-      return;
-    }
+    if (reduced) return;
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -203,7 +205,7 @@ function Stacked() {
     items.forEach((i) => io.observe(i));
     if (doc) io.observe(doc);
     return () => io.disconnect();
-  }, [runWork, setWork]);
+  }, [runWork, reduced]);
 
   return (
     <div ref={root} className="jr-stack">

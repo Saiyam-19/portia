@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { Button } from "./Button";
 import { LogoMark } from "./Logo";
@@ -10,7 +11,7 @@ export function Cta() {
   return (
     <section className="cta" id="access">
       <div className="cta-card">
-        <img className="cta-photo" src="/media/cta.webp" alt="" loading="lazy" decoding="async" />
+        <Image className="cta-photo" src="/media/cta.webp" alt="" fill sizes="100vw" />
         <div className="cta-body">
           <LogoMark className="cta-mark" body="#fff" aria-hidden="true" />
           <h2 className="cta-title">

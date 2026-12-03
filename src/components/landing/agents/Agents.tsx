@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import "./Agents.css";
@@ -48,7 +49,7 @@ const Stage = memo(function Stage() {
           {TILES.map((t) => (
             <div key={t.id} className="ag-tile" data-tile>
               <div className={`ag-tile-face${t.depth < 0.75 ? " is-far" : ""}`}>
-                {t.img ? <img src={`/media/sources/${t.img}.webp`} alt="" width={56} height={56} decoding="async" /> : <Icon name={t.glyph!} stroke={1.6} />}
+                {t.img ? <Image src={`/media/sources/${t.img}.webp`} alt="" width={56} height={56} loading="eager" /> : <Icon name={t.glyph!} stroke={1.6} />}
               </div>
             </div>
           ))}

@@ -19,8 +19,8 @@ export function Roll({ delay = 0, children, ...rest }: Parameters<typeof RollNow
   const reduced = useReducedMotion()
   const [held, setHeld] = useState(children)
   useEffect(() => {
-    if (!delay || reduced) return setHeld(children)
-    const id = setTimeout(() => setHeld(children), delay)
+    // Without a hold the render shows `children` directly; `held` only keeps up
+    const id = setTimeout(() => setHeld(children), delay && !reduced ? delay : 0)
     return () => clearTimeout(id)
   }, [children, delay, reduced])
   return <RollNow {...rest}>{delay && !reduced ? held : children}</RollNow>
@@ -63,7 +63,7 @@ function RollNow({
   }
   const [side, setSide] = useState<'start' | 'end'>(align ?? 'start')
   useLayoutEffect(() => {
-    if (align) return setSide(align)
+    if (align) return
     const el = root.current
     if (!el?.parentElement) return
     // Look through wrappers that only hold the roll (a <b>, a value span):
@@ -90,11 +90,8 @@ function RollNow({
     setSide(end ? 'end' : 'start')
   }, [align])
   useEffect(() => {
-    if (reduced) {
-      setView({ text: children, head: 0, tail: 0, old: '', key: 0, numeric: true })
-      return
-    }
-    if (view.text === children) return
+    // Reduced motion renders `children` directly and ignores the view
+    if (reduced || view.text === children) return
     const a = view.text
     const b = children
     let head = 0
@@ -113,10 +110,14 @@ function RollNow({
     // Capture the rendered width before repartitioning head/middle/tail.
     // During interruption this is between endpoints, not the old target.
     fromWidth.current = rootWidth()
+    // The width above is read from the committed DOM mid-roll, so this can't
+    // move to render: it has to run after the previous text is on screen
+    // oxlint-disable-next-line react/set-state-in-effect
     setView({ text: b, head, tail, old: a.slice(head, a.length - tail), key, numeric })
     const id = setTimeout(() => setView((v) => (v.key === key ? { ...v, old: '' } : v)), 700)
     return () => clearTimeout(id)
   }, [children, reduced]) // eslint-disable-line react-hooks/exhaustive-deps
+  const settled = reduced ? children : undefined
   // While the old and new text swap, the box starts at the old text's width,
   // opens to the wider of the two so neither runs into what follows, then
   // settles to the new width. Set on the element directly so the starting
@@ -155,7 +156,7 @@ function RollNow({
     if (widest === next) return
     const id = setTimeout(() => (el.style.width = `${next}px`), 360)
     return () => clearTimeout(id)
-  }, [view.key, reduced, reduced ? children : undefined])
+  }, [view.key, reduced, settled, variant])
   // The settled render must not wait for an effect: a Stage poster can
   // arrive in the same commit that disables its CSS animations.
   const { text, head, tail, old, key, numeric } = reduced
@@ -165,7 +166,7 @@ function RollNow({
   // Characters for numbers, whole words (with their spaces) for text
   const units = numeric ? now.split('') : now.split(/(?<=\s)/)
   return (
-    <span ref={root} className={`ss-roll${className ? ` ${className}` : ''}`} data-variant={variant} data-align={side} style={style}>
+    <span ref={root} className={`ss-roll${className ? ` ${className}` : ''}`} data-variant={variant} data-align={align ?? side} style={style}>
       {text.slice(0, head)}
       <span ref={mid} className="ss-roll__mid">
         {old && (

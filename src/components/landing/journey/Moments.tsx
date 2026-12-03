@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { Icon } from "../agents/icons";
 import { Segmented } from "./kit/Segmented";
@@ -90,7 +91,7 @@ function Formats({ on }: { on: boolean }) {
     <div className="jm jm-formats" data-on={on || undefined}>
       {items.map((f, i) => (
         <span key={f.label} className="jm-format" style={{ "--i": i } as React.CSSProperties}>
-          <img src={`/media/sources/${f.img}.webp`} alt="" width={36} height={36} loading="lazy" decoding="async" />
+          <Image src={`/media/sources/${f.img}.webp`} alt="" width={36} height={36} />
           {f.label}
         </span>
       ))}

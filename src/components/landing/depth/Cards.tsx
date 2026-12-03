@@ -25,14 +25,11 @@ function useBeats(on: boolean, at: readonly number[]) {
       const id = setTimeout(() => setBeat(0), 400);
       return () => clearTimeout(id);
     }
-    if (reduced) {
-      setBeat(at.length);
-      return;
-    }
+    if (reduced) return;
     const ids = at.map((t, i) => setTimeout(() => setBeat((b) => Math.max(b, i + 1)), t));
     return () => ids.forEach(clearTimeout);
   }, [on, reduced, at]);
-  return beat;
+  return on && reduced ? at.length : beat;
 }
 
 // ── 1. Ports ─────────────────────────────────────────────────────────────
