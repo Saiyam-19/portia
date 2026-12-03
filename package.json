@@ -10,8 +10,8 @@
     "dev:convex": "convex dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
+    "lint": "oxlint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -54,15 +54,13 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@typescript/native": "npm:typescript@^7.0.2",
     "@vgpu/wgsl": "0.6.0",
     "convex-test": "0.0.75",
-    "eslint": "^10.16.0",
-    "eslint-config-next": "16.4.6",
+    "oxlint": "^1.95.0",
     "shadcn": "4.23.1",
     "tailwindcss": "^4.3.5",
     "turbo": "^2.11.13",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
 }
