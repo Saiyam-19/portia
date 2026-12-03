@@ -4,8 +4,8 @@
   "private": true,
   "packageManager": "bun@1.4.5",
   "scripts": {
-    "dev": "turbo run dev:next dev:convex",
-    "dev:local": "convex deployment select local && turbo run dev:next dev:convex",
+    "dev": "turbo run dev:next dev:convex --env-mode=loose",
+    "dev:local": "convex deployment select local && turbo run dev:next dev:convex --env-mode=loose",
     "dev:next": "next dev --hostname localhost --port 3001",
     "dev:convex": "convex dev",
     "build": "next build",
