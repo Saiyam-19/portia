@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { booted } from "@/lib/landing/boot";
 import { goToHash } from "@/lib/landing/anchors";
@@ -98,14 +98,14 @@ function PillGroup({ items, logo, collapsed, expand, className }: { items: Item[
   // The last item entered gets its tile back without the fade (Lassie's lastFill), and the pill hides a
   // tick later, once the idle tiles are painted: the highlighted item swaps pill for tile with no dip.
   const fill = useRef<HTMLElement | null>(null);
-  const idle = () => {
+  const idle = useCallback(() => {
     gsap.ticker.remove(tick);
     current.current = box.current = null;
     setTimeout(() => {
       if (!current.current && pill.current) pill.current.style.width = "0px";
     });
-  };
-  useEffect(() => idle, []);
+  }, [tick]);
+  useEffect(() => idle, [idle]);
 
   // Wordmark collapses to its mark while scrolling down, the mark drawing in 2.5px a side so the
   // collapsed tile is square (Lassie's Nav: marginLeft/Right -2.5).

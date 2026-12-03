@@ -62,8 +62,8 @@ export function Count({ value, format = (n) => Math.round(n).toLocaleString('en-
   // middle decade; a change moves it by the shortest turn in the value's
   // direction, and it is put back in the middle once the roll has settled
   const [idx, setIdx] = useState<number[]>(() => digits.map((d) => MIDDLE + d))
+  // Every setIdx writes here first, so this always holds the committed strips
   const shown = useRef({ text, value, idx })
-  shown.current.idx = idx
   const homing = useRef(false)
 
   useLayoutEffect(() => {
@@ -120,12 +120,12 @@ export function Count({ value, format = (n) => Math.round(n).toLocaleString('en-
 
   // Columns are keyed from the right, so a total that gains a digit keeps the
   // digits it already had rolling in place and only the new leading one appears
-  let fromRight = digits.length
+  const columnOf = (i: number) => digitsFromRight(head.slice(i + 1)).length
   return (
     <span {...rest} ref={el} className={`ss-count${className ? ` ${className}` : ''}`} style={style} aria-label={text}>
       {chars.map((c, i) => {
         if (c < '0' || c > '9') return <span key={`s${i}-${c}`} className="ss-count__char" aria-hidden>{c}</span>
-        const column = --fromRight
+        const column = columnOf(i)
         const at = idx[column] ?? MIDDLE + Number(c)
         return (
           <span key={`d${column}`} className="ss-count__digit" data-crop aria-hidden>

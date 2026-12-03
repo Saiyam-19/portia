@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { Anchor } from 'lucide-react'
 
+// Fixed when the page is rendered, not on every render.
+const YEAR = new Date().getFullYear()
+
 export default function Footer() {
   return (
     <footer className="bg-slate-900 text-slate-400">
@@ -50,7 +53,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-slate-800 mt-12 pt-8 text-sm text-center">
-          © {new Date().getFullYear()} Berthwise. All rights reserved.
+          © {YEAR} Berthwise. All rights reserved.
         </div>
       </div>
     </footer>
