@@ -13,7 +13,8 @@ describe("request shaping", () => {
     expect(shaped.messages).toBe(messages);
     expect(shaped.session_id).toBe(stickyKey(messages));
     expect(shapeRequest({ model: 'openai/gpt-6.1-terra', messages, max_tokens: 1024 }).max_tokens).toBe(1024);
-    expect(contextLimits()).toEqual({ contextWindow: 400_000, maxOutputTokens: 25_000, compactAt: 300_000 });
+    expect(contextLimits({})).toEqual({ contextWindow: 400_000, maxOutputTokens: 25_000, compactAt: 300_000 });
+    expect(contextLimits({ LLM_PROVIDER: 'anthropic' })).toEqual({ contextWindow: 525_000, maxOutputTokens: 25_000, compactAt: 400_000 });
   });
   it("keys the cache by the system prompt and first user message only", () => {
     const first = [system, { role: "user", content: "hello" }];

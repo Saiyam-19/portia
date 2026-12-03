@@ -95,7 +95,7 @@ function scriptForUser(message: Message): Reply {
   }
   const memory = content(message).match(/<memory kind="(full|delta)"[^>]*>([\s\S]*?)<\/memory>/);
   const files = memory ? [...memory[2].matchAll(/<file path="([^"]+)">/g)].map(match => match[1]) : [];
-  return { text: `**Mock reply.** You said: "${text.slice(0, 200)}".${files.length ? ` I can see saved memory in ${files.join(", ")}.` : ""}\n\nSet PORTIA_MODEL_MODE=openrouter for real answers.` };
+  return { text: `**Mock reply.** You said: "${text.slice(0, 200)}".${files.length ? ` I can see saved memory in ${files.join(", ")}.` : ""}\n\nSet PORTIA_MODEL_MODE=live for real answers.` };
 }
 
 function scriptAfterTools(messages: Message[]): Reply {
