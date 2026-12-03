@@ -19,6 +19,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@convex-dev/better-auth": "0.13.1",
     "@tailwindcss/typography": "^0.5.20",
     "@uploadthing/react": "^7.3.3",
