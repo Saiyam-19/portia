@@ -51,3 +51,6 @@ AGENTS.override.md
 
 # libfx local session store (development durability)
 .fx/
+
+# turborepo
+.turbo/
