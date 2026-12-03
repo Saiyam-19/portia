@@ -32,23 +32,23 @@ it('isolates artifact CRUD, attachment claims and workspace access by owner', as
   await expect(b.client.mutation(api.artifacts.rename, { artifactId: file.id, name: 'stolen.txt' })).rejects.toThrow(/not found/);
   await expect(b.client.mutation(api.artifacts.beginDelete, { artifactId: file.id })).rejects.toThrow(/not found/);
   const conversationId = await b.client.mutation(api.conversations.create, {});
-  await expect(b.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: 'model-1', attachmentIds: [file.id] })).rejects.toThrow(/not found/);
+  await expect(b.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] })).rejects.toThrow(/not found/);
   await expect(t.query(api.artifacts.forServer, { secret: 'bad', ownerId: a.ownerId, artifactId: file.id })).rejects.toThrow(/denied/);
 });
 
 it('persists attachment-only turns, sends only file changes and refreshes after deletion', async () => {
   const t = setup(); const a = await account(t, 'a@example.com'); const file = await upload(t, a.ownerId);
   const conversationId = await a.client.mutation(api.conversations.create, {});
-  const first = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: 'model-1', attachmentIds: [file.id] });
+  const first = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] });
   expect(first.filesContext?.files).toMatchObject([{ id: file.id, revision: 1 }]);
   const state = await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: a.ownerId });
   expect(state?.artifacts).toMatchObject([{ id: file.id, markdownKey: 'markdown1' }]);
   await t.mutation(api.agent.finishTurn, { secret, turnId: first.turnId, status: 'completed', segments: [] });
-  const next = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: 'model-1', message: 'continue' });
+  const next = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), message: 'continue' });
   expect(next.filesContext).toBeNull();
   await t.mutation(api.agent.finishTurn, { secret, turnId: next.turnId, status: 'completed', segments: [] });
   await a.client.mutation(api.artifacts.beginDelete, { artifactId: file.id });
-  const deleted = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: 'model-1', message: 'continue' });
+  const deleted = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), message: 'continue' });
   expect(deleted.filesContext?.removed).toEqual([file.id]);
   expect((await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: a.ownerId }))?.artifacts).toEqual([]);
 });
@@ -83,7 +83,7 @@ it('keeps the previous version when a replacement fails to convert', async () =>
   expect(restored).toMatchObject({ status: 'ready', name: 'contract.txt', markdownKey: 'markdown1', revision: 2 });
   expect(restored.error).toMatch(/previous version is still in use/);
   const conversationId = await a.client.mutation(api.conversations.create, {});
-  await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: 'model-1', attachmentIds: [file.id] });
+  await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] });
   expect((await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: a.ownerId }))?.artifacts).toMatchObject([{ id: file.id, markdownKey: 'markdown1' }]);
   const target = await a.client.mutation(api.artifacts.beginDelete, { artifactId: file.id });
   expect(target.keys).toEqual(expect.arrayContaining(['new-original', 'markdown1']));

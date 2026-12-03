@@ -14,7 +14,8 @@ interface Props {
   onChange: (value: string) => void
   onSend: () => void
   model: ChatModel
-  onModelChange: (model: ChatModel) => void
+  /** Omitted once a conversation exists: its model is fixed. */
+  onModelChange?: (model: ChatModel) => void
   loading?: boolean
   onStop?: () => void
   placeholder?: string

@@ -34,7 +34,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 type Client = Awaited<ReturnType<typeof account>>["client"];
 const ask = (client: Client, conversationId: Id<"conversations">, message: string, requestId = crypto.randomUUID()) =>
-  client.mutation(api.conversations.claimTurn, { conversationId, requestId, modelAlias: "model-1", message });
+  client.mutation(api.conversations.claimTurn, { conversationId, requestId, message });
 const finish = (t: ReturnType<typeof setup>, turnId: Id<"turns">, status: "completed" | "waiting" | "error" = "completed", form?: { toolCallId: string; title: string; fields: Array<{ name: string; label: string; type: "text"; required: boolean }> }) =>
   t.mutation(api.agent.finishTurn, { secret: SECRET, turnId, status, segments: [{ type: "text", text: "done" }], ...(form ? { form } : {}) });
 const commit = (t: ReturnType<typeof setup>, conversationId: Id<"conversations">, ownerId: string, expectedVersion: number, upserts: Array<{ path: string; content: string }>, deletes: string[] = []) =>
@@ -110,10 +110,10 @@ it("resolves a pending form with the next turn and refreshes memory after compac
   const form = { toolCallId: "call_1", title: "Voyage", fields: [{ name: "vessel", label: "Vessel", type: "text" as const, required: true }] };
   await finish(t, first.turnId, "waiting", form);
   expect((await client.query(api.conversations.get, { conversationId }))).toMatchObject({ state: "waiting", pendingForm: { toolCallId: "call_1" } });
-  await expect(client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: "model-1", formResponse: { toolCallId: "call_1", values: {}, cancelled: false } })).rejects.toThrow(/required/);
+  await expect(client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), formResponse: { toolCallId: "call_1", values: {}, cancelled: false } })).rejects.toThrow(/required/);
 
   await t.mutation(api.agent.markCompacted, { secret: SECRET, fxSessionId: "wrun_0123456789" });
-  const answer = await client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), modelAlias: "model-2", formResponse: { toolCallId: "call_1", values: { vessel: "MV Test" }, cancelled: false } });
+  const answer = await client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), formResponse: { toolCallId: "call_1", values: { vessel: "MV Test" }, cancelled: false } });
   expect(answer).toMatchObject({ form: { title: "Voyage" }, formResponse: { values: { vessel: "MV Test" } }, fxSessionId: "wrun_0123456789", memoryContext: { kind: "full" } });
   expect((await client.query(api.conversations.get, { conversationId }))?.pendingForm).toBeNull();
 });
