@@ -6,24 +6,24 @@ import { Depth } from "./depth/Depth";
 import { Cta } from "./Cta";
 import { Faq } from "./Faq";
 import { Footer, FooterWordmark } from "./Footer";
-import { Hero, type HeroVariant } from "./Hero";
+import { Hero } from "./Hero";
 import { Journey } from "./journey/Journey";
 import { Loader } from "./Loader";
 import { Nav } from "./Nav";
 import { Scrollbar } from "./Scrollbar";
 import { SmoothScroll } from "./SmoothScroll";
 
-export function Landing({ hero = "harbor" }: { hero?: HeroVariant }) {
+export function Landing() {
   const sheet = useRef<HTMLDivElement>(null);
   return (
     <>
       <SmoothScroll />
       <Loader />
       <Scrollbar />
-      <Nav dock={hero === "harbor"} />
+      <Nav />
       <FooterWordmark />
       <div className="shell">
-        <Hero sheet={sheet} variant={hero} />
+        <Hero sheet={sheet} />
         <div ref={sheet} className="sheet">
           <Depth />
           <Agents>
