@@ -47,7 +47,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-AGENTS.override.md
+*.override.md
+*.local.md
 
 # libfx local session store (development durability)
 .fx/
