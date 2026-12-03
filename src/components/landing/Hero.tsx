@@ -4,11 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { booted } from "@/lib/landing/boot";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/landing/motion";
 import { Composer } from "./Composer";
-import { HarborScene } from "./hero/HarborScene";
-import { YardScene } from "./hero/YardScene";
-
-/** Two takes on the hero: a long exposure of open sea in an inset card, or a container yard. */
-export type HeroVariant = "harbor" | "yard";
+import { ShipHarbor } from "./ship/ShipHarbor";
 
 const TITLE = (
   <>
@@ -19,13 +15,14 @@ const TITLE = (
 );
 
 /**
- * Kaiko's hero: three stacked copies of the headline (gold, pale, white) whose characters flicker
- * through in sequence while the stack settles from 1.4×, over the variant's scene. The hero fills
- * the viewport and is sticky; the sheet starts below the fold and grows to full bleed as it rises
- * over it.
+ * Kaiko's hero: three stacked copies of the headline (gold, sea, charcoal) whose characters
+ * flicker through in sequence while the stack settles from 1.4×, over the isometric harbour, whose
+ * ship sails in as the title lands. The hero fills the viewport and is sticky; the sheet starts
+ * below the fold and grows to full bleed as it rises over it.
  */
-export function Hero({ sheet, variant }: { sheet: React.RefObject<HTMLElement | null>; variant: HeroVariant }) {
+export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) {
   const root = useRef<HTMLElement>(null);
+  const [start, setStart] = useState(false);
   const [covered, setCovered] = useState(false);
 
   useEffect(() => {
@@ -40,13 +37,12 @@ export function Hero({ sheet, variant }: { sheet: React.RefObject<HTMLElement | 
       );
       gsap.set([l1, l2, l3], { opacity: 0 });
       gsap.set(".hero-title", { visibility: "visible" }); // hidden by CSS until split, so SSR text never flashes
-      gsap.set("[data-scene]", { "--in": 1 });
 
       // Kaiko intro (C2kuLCsq.js:2298), timings verbatim.
       const intro = gsap
         .timeline({ paused: true })
         .fromTo("[data-layer]", { scale: 1.4 }, { scale: 1, duration: 1.3, ease: "joe.out" }, 0)
-        .to("[data-scene]", { "--in": 0, duration: 2.2, ease: "joe.out" }, 0)
+        .fromTo("[data-glow]", { opacity: 0, scale: 1.4 }, { opacity: 1, scale: 1, duration: 1.3, ease: "joe.out" }, 0)
         .to(l1, { opacity: 1, stagger: 0.03, duration: 0.5, ease: "joe.out" }, 0)
         .to(l1, { opacity: 0, stagger: 0.03, duration: 0.5, ease: "joe.out" }, 0.4)
         .to(l2, { opacity: 1, stagger: 0.03, duration: 0.5, ease: "joe.out" }, 0.1)
@@ -54,6 +50,7 @@ export function Hero({ sheet, variant }: { sheet: React.RefObject<HTMLElement | 
         .to(l3, { opacity: 1, stagger: 0.03, duration: 0.5, ease: "joe.out" }, 0.2)
         // Preserve the input's original start time after removing the preceding subheading.
         .fromTo("[data-rise]", { y: 20, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 0.8, ease: "joe.out" }, 0.82)
+        .call(() => setStart(true), undefined, 0.4)
         .call(() => ScrollTrigger.refresh(), undefined, 1.4);
 
       // Kaiko scrub: the copy drifts up and fades as the sheet starts to rise.
@@ -61,13 +58,6 @@ export function Hero({ sheet, variant }: { sheet: React.RefObject<HTMLElement | 
         .timeline({ scrollTrigger: { start: 0, end: () => window.innerHeight * 0.7, scrub: true } })
         .to("[data-copy]", { yPercent: -30, ease: "none", duration: 1 })
         .to("[data-copy]", { autoAlpha: 0, ease: "none", duration: 0.7 }, 0.3);
-
-      // The scene drifts by depth as the sheet rises over it (see HarborScene.css / YardScene.css).
-      gsap.to("[data-scene]", {
-        "--sp": 1,
-        ease: "none",
-        scrollTrigger: { start: 0, end: () => window.innerHeight, scrub: true },
-      });
 
       // The secondary sheet rises from below the fold, scaling from a 90% card to full bleed (origin:
       // its top edge). It is full width by the time its top is 40% down the viewport, well before it
@@ -117,47 +107,31 @@ export function Hero({ sheet, variant }: { sheet: React.RefObject<HTMLElement | 
       ro.disconnect();
       window.removeEventListener("resize", pin);
     };
-  }, [sheet, variant]);
-
-  const composer = (
-    <div className="hero-capture" data-rise>
-      <Composer />
-    </div>
-  );
-  const title = (
-    <h1 className="hero-title">
-      <span data-layer className="hero-layer hero-layer-1">
-        {TITLE}
-      </span>
-      <span data-layer className="hero-layer hero-layer-2" aria-hidden="true">
-        {TITLE}
-      </span>
-      <span data-layer className="hero-layer hero-layer-3" aria-hidden="true">
-        {TITLE}
-      </span>
-    </h1>
-  );
+  }, [sheet]);
 
   return (
-    <section ref={root} id="top" className={`hero hero-${variant}${covered ? " is-covered" : ""}`} data-nav-dark>
-      {variant === "yard" ? <YardScene paused={covered} composer={composer} /> : <HarborScene paused={covered} />}
+    <section ref={root} id="top" className={covered ? "hero is-covered" : "hero"}>
+      {/* The harbour sits in the lower 45% of the hero, under the copy. */}
+      <div className="hero-figure">
+        <ShipHarbor start={start} paused={covered} />
+      </div>
       <div className="hero-grid">
         <div className="hero-copy" data-copy>
-          {variant === "harbor" ? (
-            <>
-              <div className="hero-head">
-                {title}
-                {composer}
-              </div>
-              <hr className="hero-rule" data-rise />
-              <p className="hero-sub" data-rise>
-                Port dues, pilotage, towage and berth hire for every Indian port, priced from the published
-                tariffs.
-              </p>
-            </>
-          ) : (
-            title
-          )}
+          <h1 className="hero-title">
+            <span className="hero-glow" data-glow aria-hidden="true" />
+            <span data-layer className="hero-layer hero-layer-1">
+              {TITLE}
+            </span>
+            <span data-layer className="hero-layer hero-layer-2" aria-hidden="true">
+              {TITLE}
+            </span>
+            <span data-layer className="hero-layer hero-layer-3" aria-hidden="true">
+              {TITLE}
+            </span>
+          </h1>
+          <div className="hero-capture" data-rise>
+            <Composer />
+          </div>
         </div>
       </div>
     </section>

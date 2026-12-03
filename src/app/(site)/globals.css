@@ -783,6 +783,33 @@ html::-webkit-scrollbar {
 .hero.is-covered {
   visibility: hidden;
 }
+/* The harbour is a full-bleed layer: it spills off the right edge and runs its piles
+   below the fold, where the sheet masks them. Only the ship itself takes clicks. */
+.hero-figure {
+  --fig-w: min(82vw, 144svh);
+  position: absolute;
+  top: 55%;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-figure .sh {
+  width: var(--fig-w);
+  left: calc(50% - var(--fig-w) * 0.5);
+  top: calc(var(--fig-w) * -0.26);
+}
+.hero-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.hero-figure [role="button"] {
+  pointer-events: auto;
+}
 .hero-grid {
   position: relative;
   z-index: 4;
@@ -792,8 +819,7 @@ html::-webkit-scrollbar {
   max-width: 1440px;
   min-height: 100svh;
   margin: 0 auto;
-  /* The headline sits a little above the middle, in the sky over the distant berth. */
-  padding: clamp(132px, 29svh, 300px) 32px calc(var(--peek) + 32px);
+  padding: clamp(168px, 23svh, 232px) 32px calc(var(--peek) + 32px);
   text-align: center;
   pointer-events: none;
 }
@@ -807,6 +833,13 @@ html::-webkit-scrollbar {
   flex-direction: column;
   align-items: center;
   max-width: 760px;
+}
+.hero-glow {
+  position: absolute;
+  inset: -22% -18%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(247, 245, 236, 0.94) 52%, rgba(247, 245, 236, 0));
 }
 .hero-title {
   position: relative;
@@ -822,7 +855,6 @@ html::-webkit-scrollbar {
   display: block;
   transform-origin: 50% 50%;
 }
-/* The flicker runs gold, then pale, and lands on white over either scene. */
 .hero-layer-1 {
   color: var(--gold);
 }
@@ -832,103 +864,33 @@ html::-webkit-scrollbar {
   inset: 0;
 }
 .hero-layer-2 {
-  color: var(--pale);
+  color: var(--sea);
 }
 .hero-layer-3 {
-  color: #fff;
+  color: var(--charcoal);
+}
+.hero-capture {
+  margin-top: 40px;
 }
 .js [data-rise] {
   opacity: 0;
 }
 @media (max-width: 1023px) {
   .hero-grid {
-    padding: clamp(120px, 24svh, 220px) 16px calc(var(--peek) + 8px);
+    padding: clamp(140px, 20svh, 176px) 16px calc(var(--peek) + 8px);
   }
-}
-
-/* "harbor": the copy sits in the middle of the inset card (Harbor's layout): the headline with the
-   composer beside it, over a hairline rule, then the line of detail. The top padding clears the
-   docked nav, so the block centres in the open card below it, a touch under the true middle. */
-.hero-harbor .hero-grid {
-  align-content: center;
-  justify-items: stretch;
-  max-width: none;
-  padding: calc(var(--card-inset) + 88px) calc(var(--card-inset) + clamp(24px, 4vw, 56px)) calc(var(--card-inset) + 40px);
-  text-align: left;
-}
-.hero-harbor .hero-copy {
-  align-items: stretch;
-  width: 100%;
-  /* A grid item: without this the file cards' row (one line, scrolling) sets its minimum width. */
-  min-width: 0;
-  max-width: none;
-}
-.hero-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 48px;
-}
-.hero-harbor .hero-title {
-  flex: none;
-  font-size: clamp(44px, 5.2vw, 80px);
-  line-height: 1.02;
-  letter-spacing: -0.018em;
-}
-.hero-harbor .hero-layer {
-  transform-origin: 0% 100%;
-}
-.hero-rule {
-  height: 1px;
-  margin: clamp(24px, 4svh, 40px) 0 clamp(20px, 3svh, 28px);
-  border: 0;
-  background: rgba(247, 245, 236, 0.4);
-}
-.hero-sub {
-  max-width: 27em;
-  margin: 0;
-  color: rgba(247, 245, 236, 0.88);
-  font: 400 clamp(16px, 1.35vw, 19px) / 1.5 var(--font-body);
-  text-wrap: pretty;
-}
-.hero-harbor .hero-capture {
-  flex: 0 1 600px;
-  min-width: 0;
-}
-.hero-harbor .composer {
-  width: 100%;
-  background-color: rgba(253, 252, 247, 0.92);
-}
-@media (max-width: 1023px) {
-  .hero-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 24px;
+  .hero-capture {
+    margin-top: 32px;
   }
-  .hero-harbor .hero-capture {
-    flex: none;
-    width: 100%;
-    max-width: 600px;
+  .hero-figure {
+    /* Centred on the middle berth's ship (51.2% across the drawing), sized so it fits the width;
+       the other berths, their cranes and the quay spill off both sides. */
+    --fig-w: min(calc((100vw - 24px) * 3.2), 144svh);
   }
-}
-@media (max-width: 767px) {
-  .hero-harbor .hero-grid {
-    padding-top: calc(var(--card-inset) + 72px);
-    padding-bottom: calc(var(--card-inset) + 24px);
+  .hero-figure .sh {
+    left: calc(50% - var(--fig-w) * 0.512);
+    top: calc(var(--fig-w) * -0.4);
   }
-}
-
-/* "yard": the headline centred in the open sky; the composer lives in the scene, behind the roofs. */
-/* The headline centres in the sky between the nav (whose frame ends 60px down) and the composer's
-   top, which YardScene measures (--composer-top); the fallback is about where it lands. */
-.hero-yard .hero-grid {
-  align-content: center;
-  height: var(--composer-top, 50svh);
-  min-height: 0;
-  padding: 60px 16px 0;
-}
-.hero-yard .hero-title {
-  text-shadow: 0 1px 30px rgba(14, 40, 84, 0.22);
 }
 
 /* ── Sheet (Kaiko content card) ─────────────────────────── */
