@@ -1,8 +1,21 @@
+/**
+ * Whether `url` is the named deployment's API (`cloud`) or HTTP actions (`site`)
+ * address. A cloud deployment has exactly one of each. A local one
+ * (`local-<team>-<project>`, from `convex dev` on this machine) serves both on
+ * loopback ports, so any loopback http origin is accepted for it.
+ */
+export function isDeploymentUrl(deployment: string | undefined, url: string | undefined, kind: "cloud" | "site"): boolean {
+  if (!deployment || !url) return false;
+  if (deployment.startsWith("local-")) {
+    return /^local-[a-z0-9_-]+$/.test(deployment) && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(url);
+  }
+  return /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(deployment) && url === `https://${deployment}.convex.${kind}`;
+}
+
 /** Shared explicit deployment/auth gate. */
 export function portiaEnabled(): boolean {
-  const deployment = process.env.PORTIA_CONVEX_DEPLOYMENT;
-  return Boolean(deployment && /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(deployment) &&
-    process.env.PORTIA_ENABLED === "true" && process.env.CONVEX_SITE_URL === `https://${deployment}.convex.site`);
+  return process.env.PORTIA_ENABLED === "true" &&
+    isDeploymentUrl(process.env.PORTIA_CONVEX_DEPLOYMENT, process.env.CONVEX_SITE_URL, "site");
 }
 export function requirePortiaEnabled(): void {
   if (!portiaEnabled()) throw new Error("Portia runtime is disabled or deployment configuration is invalid.");
