@@ -333,7 +333,7 @@ export const Composer = forwardRef<
               if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop
             }}
             className={cn(
-              'scroll-quiet relative block w-full resize-none bg-transparent px-1.5 text-transparent caret-ink outline-none placeholder:text-ink-3',
+              'scroll-none relative block w-full resize-none bg-transparent px-1.5 text-transparent caret-ink outline-none placeholder:text-ink-3',
               typeClass,
             )}
           />

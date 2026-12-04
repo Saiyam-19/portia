@@ -243,6 +243,55 @@ p {
   background-clip: padding-box;
 }
 
+/* no native bar: ScrollArea floats its own thumb, textareas scroll without one */
+.scroll-none {
+  scrollbar-width: none;
+}
+
+.scroll-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ScrollArea's thumb: floats over the content, shows while scrolling or hovered, draggable */
+.scroll-thumb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  width: 12px; /* hit area; the visible pill is the ::before */
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.scroll-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 2px 3px 2px auto;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: width 0.2s;
+}
+
+.scroll-thumb.is-on,
+.scroll-thumb:hover {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+
+.scroll-thumb:hover::before,
+.scroll-thumb.is-drag::before {
+  width: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-thumb,
+  .scroll-thumb::before {
+    transition: none;
+  }
+}
+
 /* a soft fade at the edge of scrolling lists */
 .fade-bottom {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);

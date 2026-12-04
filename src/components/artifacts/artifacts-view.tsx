@@ -12,6 +12,7 @@ import { responseError } from '@/lib/chat/stream-client'
 import { ARTIFACT_ACCEPT, fileSize, type ArtifactRef } from '@/lib/artifacts/shared'
 import { FileDialog } from './file-dialog'
 import { useArtifactUpload } from './use-artifact-upload'
+import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 
 export type ArtifactItem = ArtifactRef & { status: 'uploading' | 'processing' | 'ready' | 'error' | 'deleting'; hasOriginal: boolean; error: string | null; createdAt: number; updatedAt: number }
 
@@ -72,7 +73,7 @@ export default function ArtifactsView() {
 
   return <div className="flex h-full flex-col">
     <WorkspaceHeader title="Artifacts" />
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
+    <ScrollArea className="flex-1" viewportClassName="px-5 py-6 sm:px-8"
       onDragOver={event => { if (event.dataTransfer.types.includes('Files') && canUpload) { event.preventDefault(); setDragging(true) } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
       onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragging(false); if (canUpload) void upload.upload(Array.from(event.dataTransfer.files)) } }}>
@@ -94,7 +95,7 @@ export default function ArtifactsView() {
         {files.status === 'CanLoadMore' && <Button variant="ghost" className="mt-4" onClick={() => files.loadMore(30)}>Load more files</Button>}
         {files.status === 'LoadingMore' && <p role="status" className="mt-4 text-sm text-ink-3">Loading more files…</p>}
       </div>
-    </div>
+    </ScrollArea>
     <FileDialog open={!!preview} onOpenChange={open => { if (!open) { previewRequest.current?.abort(); setPreview(null) } }} title={preview?.name ?? 'File preview'} description="Text view used by Berthwise. Download the original to check its layout and figures.">
       {previewLoading ? <p role="status" className="py-10 text-center text-sm text-ink-3">Loading text view…</p> : previewError ? <p role="alert" className="text-sm artifact-error">{previewError}</p> : <Markdown content={markdown} />}
       {preview && <a className="mt-5 inline-flex items-center gap-2 text-sm text-accent-ink underline underline-offset-4" href={`/api/artifacts/${preview.id}`} target="_blank" rel="noreferrer"><Download className="size-4" />Open original</a>}

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { X } from 'lucide-react'
 import { Button } from '@/components/berthwise/ui/button'
+import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 
 export function FileDialog({ open, onOpenChange, title, description, children }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; children: ReactNode }) {
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -14,7 +15,7 @@ export function FileDialog({ open, onOpenChange, title, description, children }:
           <div className="min-w-0 flex-1"><Dialog.Title className="text-base font-semibold break-words">{title}</Dialog.Title><Dialog.Description className="mt-1 text-[13px] text-ink-3">{description}</Dialog.Description></div>
           <Dialog.Close asChild><Button variant="ghost" size="icon-sm" aria-label="Close dialog"><X className="size-4" /></Button></Dialog.Close>
         </div>
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        <ScrollArea>{children}</ScrollArea>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>

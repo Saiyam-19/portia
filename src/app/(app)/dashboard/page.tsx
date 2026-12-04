@@ -8,6 +8,7 @@ import { Calculator, List, Scale, Ship } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import Composer from '@/components/chat/composer'
 import WorkspaceHeader from '@/components/dashboard/workspace-header'
+import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import type { ChatModel } from '@/lib/chat-model'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
 import { takeDraft } from '@/lib/chat/draft'
@@ -57,7 +58,7 @@ export default function DashboardPage() {
   return (
     <div className="flex h-full flex-col">
       <WorkspaceHeader title="New chat" />
-      <div className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
+      <ScrollArea className="flex-1">
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
           <h1 className="mb-7 text-center text-[26px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
@@ -74,7 +75,7 @@ export default function DashboardPage() {
           <p className="mt-6 text-center text-[11.5px] text-ink-3">Type <span className="font-mono text-ink-2">/</span> for commands · <span className="font-mono text-ink-2">@</span> to mention a port · estimates use bundled tariff schedules</p>
           </div>
         </div>
-      </div>
+      </ScrollArea>
     </div>
   )
 }

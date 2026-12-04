@@ -6,6 +6,7 @@ export type Conversation = { id: string; title: string; updatedAt: number; pinne
 import { cn } from '@/lib/utils'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { GlideMenu } from '@/components/berthwise/ui/popover'
+import { ScrollArea } from './ui/scroll-area'
 import { LogoMark } from '@/components/landing/Logo'
 
 export function Logo({ className }: { className?: string }) {
@@ -149,7 +150,7 @@ export function Sidebar({
         </label>
       </div>
 
-      <div className="scroll-quiet fade-bottom min-h-0 flex-1 overflow-y-auto px-2.5 pb-6">
+      <ScrollArea className="flex-1" viewportClassName="fade-bottom px-2.5 pb-6">
         {groups.length === 0 && (
           <div className="px-2 py-8 text-center text-[12.5px] text-ink-3" style={{ animation: 'fade-in 200ms both' }}>
             {loading ? 'Loading chats…' : query ? `No chats match “${query}”` : 'Your conversations will appear here.'}
@@ -172,7 +173,7 @@ export function Sidebar({
           </div>
         ))}
         {footer}
-      </div>
+      </ScrollArea>
 
       <div className="flex shrink-0 flex-col gap-1 border-t border-line px-2.5 pt-2 pb-2.5">
         {account}
