@@ -30,6 +30,22 @@ import {
 } from "./iso";
 import { DepthSorter } from "./depth";
 import { AZIMUTH, ELEVATION } from "./projection";
+import {
+  ARMS_X,
+  type Draw,
+  GRAB,
+  type Material,
+  armBase,
+  armPose,
+  bulkCovers,
+  bulkShipParts,
+  grabHtml,
+  hopperParts,
+  lpgShipParts,
+  quayConveyor,
+  stockpiles,
+  tankFarm,
+} from "./vessels";
 export { AZIMUTH, ELEVATION } from "./projection";
 
 // ---------------------------------------------------------------- layout
@@ -60,6 +76,10 @@ export const SHIP = { half: 59, beam: 15.5, deck: 4, y: 1.6, bootTop: 0.35 };
 /** Each ship's centre when berthed, left to right on screen (world +x is screen left). */
 export const BERTHS = [133, 0, -133];
 export const SHIPS = BERTHS.length;
+export type Vessel = "container" | "lpg" | "bulk";
+/** What lies at each berth, left to right on screen. */
+export const VESSELS: Vessel[] = ["container", "lpg", "bulk"];
+const BERTHS_OF = (v: Vessel) => BERTHS.filter((_, k) => VESSELS[k] === v);
 export const BOX = { l: 12.2, w: 2.44, h: 2.59 };
 export const BAYS = 6;
 export const ROWS = 5;
@@ -97,11 +117,15 @@ export const CRANE = {
   safeZ: 17.2,
 };
 /**
- * Where the working cranes rest, either side of the copy: crane 0 at the right (it works the
- * stern-side bays 0–2 of whichever ship is unloading), crane 1 at the left (bow-side bays 3–5), so
- * they never cross.
+ * The quay's rail-mounted cranes, each resting clear of the copy over the berth it serves: the two
+ * container cranes over the container ship (crane 0 works its stern-side bays 0–2, crane 1 the
+ * bow-side bays 3–5, so they never cross), and the grab unloader over the bulk carrier.
  */
-export const CRANE_HOME = [-154, 141];
+export const CRANES = [
+  { home: 141, kind: "sts" },
+  { home: 178, kind: "sts" },
+  { home: -154, kind: "grab" },
+] as const;
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -182,6 +206,10 @@ const TOP_TIER: number[][] = [
 export const BAY_QUEUE: number[][][] = [];
 
 for (let k = 0; k < SHIPS; k++) {
+  if (VESSELS[k] !== "container") {
+    BAY_QUEUE.push([]);
+    continue;
+  }
   const rand = rng(20261021 + k * 7919);
   const queues: number[][] = [];
   for (let b = 0; b < BAYS; b++) {
@@ -208,8 +236,8 @@ for (let k = 0; k < SHIPS; k++) {
   BAY_QUEUE.push(queues);
 }
 
-/** Boxes aboard each ship (all ships carry the same count). */
-export const SHIP_BOXES = CONTAINERS.length / SHIPS;
+/** Boxes aboard each container ship (they all carry the same count). */
+export const SHIP_BOXES = CONTAINERS.length / BERTHS_OF("container").length;
 
 // ---------------------------------------------------------------- other world parts
 
@@ -279,7 +307,7 @@ export const HULL_BOX = [-SHIP.half, SHIP.half, SHIP.y, SHIP.y + SHIP.beam, 0, S
 /** Clear quay left between a berth's unloading slots and the standing yard's near rows. */
 const YARD_GAP = 3;
 /** Where each berth's unloading slots are (world x range), kept free of the standing yard. */
-const SLOT_SPANS = BERTHS.map((berth) => [berth + bayX(0) - 1, berth + bayX(BAYS - 1) + BOX.l + 1] as const);
+const SLOT_SPANS = BERTHS_OF("container").map((berth) => [berth + bayX(0) - 1, berth + bayX(BAYS - 1) + BOX.l + 1] as const);
 const OFFICE_AT: Plane = [BERTHS[0]! + 52, QUAY.back + 0.6];
 
 // ---------------------------------------------------------------- items
@@ -292,7 +320,11 @@ export type Owner =
   | { kind: "trolley"; crane: number }
   | { kind: "spreader"; crane: number }
   | { kind: "ropes"; crane: number }
-  | { kind: "box"; box: number };
+  | { kind: "box"; box: number }
+  /** A bulk carrier's hatch cover panel, rolling outboard (side) as it opens. */
+  | { kind: "cover"; ship: number; side: -1 | 1 }
+  /** A loading arm's moving part at an LPG berth (posed and redrawn by the engine). */
+  | { kind: "arm"; ship: number; arm: number; part: "inner" | "outer" };
 
 export interface Item {
   owner: Owner;
@@ -301,7 +333,6 @@ export interface Item {
   html: string;
 }
 
-type Material = "steel" | "concrete" | "hull" | "deck" | "dark" | "pile" | "rust" | "gold" | "pale";
 
 /** One camera on the harbour: its projection, its svg box, and what of the world it needs. */
 export interface Frame {
@@ -357,6 +388,8 @@ export function buildScene(frame: Frame) {
 
   /** A closed quad on a vertical face, for windows and openings. */
   const quad = (pts: Point3[]) => poly(pts, P, true);
+
+  const draw: Draw = { P, nearY, solid, lines, quad };
 
   const ellipseOnFaceY = (x: number, y: number, z: number, r: number, steps = 14) =>
     poly(
@@ -419,7 +452,7 @@ export function buildScene(frame: Frame) {
     // Expansion joints run edge to edge across the apron.
     for (let x = QUAY.x1 - 4; x > QUAY.x0; x -= 22) if (visible(x, QUAY.back) || visible(x)) top.push(seg([x, QUAY.back, z], [x, -0.5, z], P));
     // Painted slots under each berth's backreach, waiting for boxes.
-    for (const berth of BERTHS)
+    for (const berth of BERTHS_OF("container"))
       for (let b = 0; b < BAYS; b++)
         for (let j = 0; j < ROWS; j++) {
           const x0 = berth + bayX(b) - 0.15;
@@ -606,25 +639,27 @@ export function buildScene(frame: Frame) {
     return solid(frameBox, "gold", lines(ringSeam(ring, 0.22, P), "sh-l")) + solid(head, "dark");
   })();
 
-  /** The four hoist ropes from trolley sheaves to the headblock, for trolley y and spreader bottom z. */
-  function ropesPath(ty: number, zs: number) {
+  /** The four hoist ropes from trolley sheaves to the headblock, for trolley y and spreader (or grab) bottom z. */
+  function ropesPath(ty: number, zs: number, head = 1.1) {
     const out: string[] = [];
-    for (const dx of [-1.4, 1.4]) for (const dy of [-0.55, 0.55]) out.push(seg([dx, ty + dy, CRANE.trolleyZ], [dx, ty + dy, zs + 1.1], P));
+    const [sx, sy] = head > 1.1 ? [0.45, 0.35] : [1.4, 0.55];
+    for (const dx of [-sx, sx]) for (const dy of [-sy, sy]) out.push(seg([dx, ty + dy, CRANE.trolleyZ], [dx, ty + dy, zs + head], P));
     return out.join("");
   }
 
   // ---------------------------------------------------------------- ships: parts drawn once, placed per berth
 
   /** Each ship part is one shared drawing, built at berth 0; ships place it with <use>. */
-  const SHIP_PARTS: { box: number[]; id: string }[] = [];
-  function shipPart(box: number[], html: string) {
+  const SHIP_PARTS: { box: number[]; id: string; only?: Vessel }[] = [];
+  function shipPart(box: number[], html: string, only?: Vessel) {
     const id = ref(`sp-${SHIP_PARTS.length}`);
     DEFS.push(`<g id="${id}">${html}</g>`);
-    SHIP_PARTS.push({ box, id });
+    SHIP_PARTS.push({ box, id, only });
   }
 
   /** Hull drawn from the waterline up, so it rises out of the water as the ship lightens. */
-  function hullHtml(heave: number) {
+  const HULL_PAINT: Record<Vessel, Material> = { container: "hull", lpg: "sea", bulk: "maroon" };
+  function hullHtml(heave: number, vessel: Vessel = "container") {
     const boot = SHIP.bootTop;
     const band = loftOf(ringAt(-heave), 0, ringAt(boot), boot + heave, P);
     const side = loftOf(ringAt(boot), boot + heave, HULL_RING, SHIP.deck + heave, P);
@@ -638,7 +673,7 @@ export function buildScene(frame: Frame) {
     const hawseY = ringAt(hawseZ).reduce((best, [x, y]) => (onNear(y) && Math.abs(x - hawseX) < Math.abs(best[0] - hawseX) ? [x, y] : best), [0, 0] as Plane)[1];
     const hawse = ellipseOnFaceY(hawseX, hawseY, hawseZ + heave, 0.42, 12);
     const details = lines(ringSeam(ringAt(SHIP.deck - 0.5), deck - 0.5, P), "sh-hl") + lines(welds.join(""), "sh-hw") + lines(hawse, "sh-win");
-    return solid(band, "rust") + solid(side, "hull", details);
+    return solid(band, "rust") + solid(side, HULL_PAINT[vessel], details);
   }
 
   {
@@ -664,13 +699,13 @@ export function buildScene(frame: Frame) {
     const bx = [42.3, 43.1];
     const stiff: string[] = [];
     for (let y = SHIP.y + 2; y < SHIP.y + SHIP.beam - 1; y += 1.8) stiff.push(seg([bx[1]!, y, z0], [bx[1]!, y, z0 + 3.2], P));
-    shipPart([bx[0]!, bx[1]!, SHIP.y + 0.6, SHIP.y + SHIP.beam - 0.6, z0, z0 + 3.2], solid(boxOf(bx[0]!, SHIP.y + 0.6, z0, bx[1]!, SHIP.y + SHIP.beam - 0.6, z0 + 3.2, P), "steel", lines(stiff.join(""), "sh-l")));
+    shipPart([bx[0]!, bx[1]!, SHIP.y + 0.6, SHIP.y + SHIP.beam - 0.6, z0, z0 + 3.2], solid(boxOf(bx[0]!, SHIP.y + 0.6, z0, bx[1]!, SHIP.y + SHIP.beam - 0.6, z0 + 3.2, P), "steel", lines(stiff.join(""), "sh-l")), "container");
 
     // Hatch covers under each bay, panel joint at the 20 ft mark.
     for (let b = 0; b < BAYS; b++) {
       const [x0, x1, y0, y1] = [bayX(b) - 0.05, bayX(b) + BOX.l + 0.05, SHIP.y + 1.0, SHIP.y + SHIP.beam - 1.0];
       const joint = seg([(x0 + x1) / 2, y0, HATCH_TOP], [(x0 + x1) / 2, y1, HATCH_TOP], P) + seg([(x0 + x1) / 2, nearY(y0, y1), z0], [(x0 + x1) / 2, nearY(y0, y1), HATCH_TOP], P);
-      shipPart([x0, x1, y0, y1, z0, HATCH_TOP], solid(boxOf(x0, y0, z0, x1, y1, HATCH_TOP, P), "deck", lines(joint, "sh-l")));
+      shipPart([x0, x1, y0, y1, z0, HATCH_TOP], solid(boxOf(x0, y0, z0, x1, y1, HATCH_TOP, P), "deck", lines(joint, "sh-l")), "container");
     }
 
     // Lashing bridges between bays: two posts, a walkway and its rail.
@@ -685,7 +720,7 @@ export function buildScene(frame: Frame) {
       const walk = solid(boxOf(x0, y0, top, x1, y1, top + 0.3, P), "steel");
       const rail: string[] = [seg([x1, y0, top + 1.1], [x1, y1, top + 1.1], P)];
       for (let y = y0; y <= y1 + 1e-6; y += (y1 - y0) / 7) rail.push(seg([x1, y, top + 0.3], [x1, y, top + 1.1], P));
-      shipPart([x0, x1, y0, y1, z0, top + 1.1], lines(frameLines.join(""), "sh-l") + posts + walk + lines(rail.join(""), "sh-l"));
+      shipPart([x0, x1, y0, y1, z0, top + 1.1], lines(frameLines.join(""), "sh-l") + posts + walk + lines(rail.join(""), "sh-l"), "container");
     }
 
     // Deck railing along the near side.
@@ -757,12 +792,36 @@ export function buildScene(frame: Frame) {
     }
   }
 
+  for (const part of lpgShipParts(draw)) shipPart(part.box, part.html, "lpg");
+  for (const part of bulkShipParts(draw)) shipPart(part.box, part.html, "bulk");
+  const COVERS = bulkCovers(draw).map((c) => {
+    const id = ref(`cv-${c.side}-${c.box[0]}`);
+    DEFS.push(`<g id="${id}">${c.html}</g>`);
+    return { ...c, id };
+  });
+
   /** Per ship: the hull (redrawn as it rises) and its click target's index order. */
   const HULL_ITEMS: number[] = [];
+  /** Per LPG berth: its loading arms' moving items (each arm's inner, then outer member). */
+  const ARM_ITEMS: number[][] = BERTHS.map(() => []);
   for (let k = 0; k < SHIPS; k++) {
+    const vessel = VESSELS[k]!;
     HULL_ITEMS.push(add({ kind: "hull", ship: k }, HULL_BOX, ""));
-    for (const part of SHIP_PARTS) add({ kind: "ship", ship: k }, part.box, `<use href="#${part.id}"/>`);
+    for (const part of SHIP_PARTS) if (!part.only || part.only === vessel) add({ kind: "ship", ship: k }, part.box, `<use href="#${part.id}"/>`);
+    if (vessel === "bulk") for (const c of COVERS) add({ kind: "cover", ship: k, side: c.side }, c.box, `<use href="#${c.id}"/>`);
+    if (vessel === "lpg")
+      ARMS_X.forEach((xa, j) => {
+        const base = armBase(draw, xa);
+        const at = BERTHS[k]!;
+        add(FIXED, [base.box[0]! + at, base.box[1]! + at, ...base.box.slice(2)], `<g transform="${shift([at, 0, 0])}">${base.html}</g>`);
+        const rest = armPose(draw, xa, 0, 0);
+        for (const part of ["inner", "outer"] as const) ARM_ITEMS[k]!.push(add({ kind: "arm", ship: k, arm: j, part }, rest[part].box, ""));
+      });
+    // The bulk berth's quay conveyor runs under the unloader's whole reach, out to a transfer tower.
+    if (vessel === "bulk") for (const part of quayConveyor(draw, BERTHS[k]! - 79, BERTHS[k]! + 41)) add(FIXED, part.box, part.html);
   }
+  /** A loading arm's moving part, posed (world, at berth 0). */
+  const armPart = (arm: number, reach: number, heave: number) => armPose(draw, ARMS_X[arm]!, reach, heave);
   for (const [i, c] of CONTAINERS.entries()) {
     add({ kind: "box", box: i }, [0, BOX.l, 0, BOX.w, 0, BOX.h], `<use href="#${c.pair ? C20 : C40}" class="sh-k-${c.colour}"/>`);
   }
@@ -773,18 +832,29 @@ export function buildScene(frame: Frame) {
     return `<circle class="sh-beacon" cx="${num(x)}" cy="${num(y)}" r="1.6"/>`;
   })();
 
-  // Cranes: shared parts via <use>, plus the trolley, cab, spreader and ropes of each.
+  // The grab unloader's own parts: the hopper on its portal and the chute down to the conveyor.
+  const HOPPER_PARTS = hopperParts(draw).map((part, i) => {
+    DEFS.push(`<g id="${ref(`hp-${i}`)}">${part.html}</g>`);
+    return { box: part.box, id: ref(`hp-${i}`) };
+  });
+  const GRAB_HTML = grabHtml(draw);
+
+  // Cranes: shared parts via <use>, plus the trolley, cab, spreader (or grab) and ropes of each.
   const CRANE_ITEMS: { trolley: number; cab: number; spreader: number; ropes: number; beacon: number }[] = [];
-  for (let c = 0; c < CRANE_HOME.length; c++) {
+  for (let c = 0; c < CRANES.length; c++) {
+    const grab = CRANES[c]!.kind === "grab";
     let beacon = -1;
     for (const part of CRANE_PARTS) {
       const at = add({ kind: "crane", crane: c }, part.box, `<use href="#${ref(`cr-${part.id}`)}"/>${part.id === "apex" ? BEACON_HTML : ""}`);
       if (part.id === "apex") beacon = at;
     }
+    if (grab) for (const part of HOPPER_PARTS) add({ kind: "crane", crane: c }, part.box, `<use href="#${part.id}"/>`);
     CRANE_ITEMS.push({
       trolley: add({ kind: "trolley", crane: c }, TROLLEY_BOX, TROLLEY_HTML),
       cab: add({ kind: "trolley", crane: c }, CAB_BOX, CAB_HTML),
-      spreader: add({ kind: "spreader", crane: c }, SPREADER_BOX, SPREADER_HTML),
+      spreader: grab
+        ? add({ kind: "spreader", crane: c }, [-GRAB.hx, GRAB.hx, -GRAB.hy, GRAB.hy, 0, GRAB.h], GRAB_HTML)
+        : add({ kind: "spreader", crane: c }, SPREADER_BOX, SPREADER_HTML),
       ropes: add({ kind: "ropes", crane: c }, [0, 0, 0, 0, 0, 0], ""),
       beacon,
     });
@@ -838,7 +908,9 @@ export function buildScene(frame: Frame) {
     const placed: { b: number[]; html: string }[] = [];
     const freeOfSlots = (x0: number, x1: number) => SLOT_SPANS.every(([a, b]) => x1 <= a - YARD_GAP || x0 >= b + YARD_GAP);
     const clearOfOffice = (x0: number, x1: number, y: number) => y + BOX.w < OFFICE_AT[1] + 4.8 + 0.5 && y > OFFICE_AT[1] - 0.5 ? x1 <= OFFICE_AT[0] - 0.5 || x0 >= OFFICE_AT[0] + 9.5 : true;
-    for (let bx = QUAY.x1 - BOX.l - 2; bx > QUAY.x0; bx -= BOX.l + 1.6) {
+    // Containers stand only behind the container berths' end of the quay.
+    const yardFrom = Math.min(...BERTHS_OF("container")) - SHIP.half - 2;
+    for (let bx = QUAY.x1 - BOX.l - 2; bx > yardFrom; bx -= BOX.l + 1.6) {
       for (let r = 0; r < ROWS + 3; r++) {
         const y = yardRowY(r);
         if (r < ROWS && !freeOfSlots(bx, bx + BOX.l)) continue;
@@ -859,6 +931,15 @@ export function buildScene(frame: Frame) {
       if (visible(x, QUAY.back) && clearOfCopy(mast.b)) placed.push(mast);
     }
     placed.push(office(OFFICE_AT[0], OFFICE_AT[1]));
+    for (const at of BERTHS_OF("lpg")) placed.push(...tankFarm(draw, at).map((p) => ({ b: p.box, html: p.html })), office(at + 24, -41));
+    for (const at of BERTHS_OF("bulk"))
+      placed.push(
+        ...stockpiles(draw, [
+          [at - 137, at - 93],
+          [at - 67, at - 19],
+          [at - 13, at + 35],
+        ]).map((p) => ({ b: p.box, html: p.html })),
+      );
     for (const p of placed) STATIC_BOXES.push(p.b);
     const prio = new Int32Array(placed.length).map((_, i) => i);
     const sorter = new DepthSorter(placed.length, prio, [view[0], view[1], view[2]], P.azimuth, P.elevation);
@@ -900,16 +981,19 @@ export function buildScene(frame: Frame) {
     return -(VIEW_W + length - Math.min(...xs(0, dy))) / k;
   }
 
-  /** Screen silhouette of a ship at berth 0 (hull and everything on it), for its click target. */
-  const SHIP_HIT = (() => {
-    const pts: Point3[] = [];
-    for (const [x, y] of HULL_RING) pts.push([x, y, 0], [x, y, SHIP.deck]);
-    const stackTop = shipTierZ(TIERS) + 0.2;
-    for (const x of [bayX(0), bayX(BAYS - 1) + BOX.l]) for (const y of [shipRowY(0), shipRowY(ROWS - 1) + BOX.w]) pts.push([x, y, stackTop]);
-    for (const x of [-53.6, -44.2]) for (const y of [SHIP.y + 0.3, SHIP.y + SHIP.beam - 0.3]) pts.push([x, y, 20.3]);
-    pts.push([-49.4, CL, 26.6], [-56.2, CL, 22.6], [55.2, CL, 13]);
-    return pathOf(convexHull(pts.map((p) => iso(p, P))), true);
-  })();
+  /** Screen silhouette of each kind of ship at berth 0 (hull and everything on it), for its click target. */
+  const SHIP_HITS = Object.fromEntries(
+    (["container", "lpg", "bulk"] as const).map((vessel) => {
+      const pts: Point3[] = [];
+      for (const [x, y] of HULL_RING) pts.push([x, y, 0], [x, y, SHIP.deck]);
+      // What stands highest on deck: the container stacks, the tanks' catwalk, or the hatch covers.
+      const [top, y0, y1] = vessel === "container" ? [shipTierZ(TIERS) + 0.2, shipRowY(0), shipRowY(ROWS - 1) + BOX.w] : vessel === "lpg" ? [16.7, CL - 4.4, CL + 4.4] : [6.9, SHIP.y + 0.4, SHIP.y + SHIP.beam - 0.4];
+      for (const x of [-41, 41]) for (const y of [y0, y1]) pts.push([x, y, top]);
+      for (const x of [-53.6, -44.2]) for (const y of [SHIP.y + 0.3, SHIP.y + SHIP.beam - 0.3]) pts.push([x, y, 20.3]);
+      pts.push([-49.4, CL, 26.6], [-56.2, CL, 22.6], [55.2, CL, 13]);
+      return [vessel, pathOf(convexHull(pts.map((p) => iso(p, P))), true)];
+    }),
+  ) as Record<Vessel, string>;
 
   return {
     frame,
@@ -919,6 +1003,7 @@ export function buildScene(frame: Frame) {
     VIEW_H,
     ITEMS,
     HULL_ITEMS,
+    ARM_ITEMS,
     CRANE_ITEMS,
     PILE_XS,
     STATIC_BOXES,
@@ -927,9 +1012,10 @@ export function buildScene(frame: Frame) {
     YARD_HTML,
     DEFS_HTML,
     MOORING_HTML,
-    SHIP_HIT,
+    SHIP_HITS,
     shift,
     hullHtml,
+    armPart,
     ropesPath,
     approachStartX,
   };
@@ -993,32 +1079,3 @@ export const HERO = buildScene({
 export const P = HERO.P;
 export const ITEMS = HERO.ITEMS;
 export const STATIC_BOXES = HERO.STATIC_BOXES;
-
-// ---------------------------------------------------------------- the strip's camera
-
-/**
- * The depth section's closing strip: the same harbour seen from the land side, looking straight
- * out to sea along +y with the camera low (about level with the ships' stacks), so the yard and
- * cranes stand in front and the ships lie beyond them. Light from the viewer's right and above.
- */
-export const REAR_ELEVATION = 11;
-export const REAR_W = 1440;
-const REAR_SCALE = 3.6;
-
-export const REAR = (() => {
-  const unit: Projection = { origin: [0, 0], scale: 1, azimuth: -90, elevation: REAR_ELEVATION, light: [0.906, 0.423] };
-  // Frame from the crane apex down to the foot of the quay's landward face, berth 1 centred.
-  const top = iso([0, CRANE.landY, CRANE.apexZ + 3], unit)[1];
-  const bottom = iso([0, QUAY.back, QUAY.under], unit)[1];
-  const pad = 4;
-  const h = Math.ceil((bottom - top) * REAR_SCALE + pad * 2);
-  const P: Projection = { ...unit, scale: REAR_SCALE, origin: [REAR_W / 2, pad - top * REAR_SCALE] };
-  return buildScene({
-    id: "shr",
-    P,
-    w: REAR_W,
-    h,
-    piles: false,
-    visible: ([sx, sy]) => sx > -260 && sx < REAR_W + 260 && sy > -20 && sy < h + 20,
-  });
-})();

@@ -1,18 +1,41 @@
 // Runtime for the harbour: one rAF loop that advances the simulation (sim.ts), poses every part,
 // re-sorts the painter's order when anything moves, and writes attributes on existing nodes.
-// One engine per camera (scene.ts): the hero's, where ships wait for a click, and the depth
-// section's strip, where they unload on their own at the cranes' real pace.
+// One engine per camera (scene.ts); in the hero, ships wait for a click.
 
 import { DepthSorter, applyOrder } from "./depth";
 import { type Point3, viewOf } from "./iso";
-import { BERTHS, CRANE, HERO, HULL_BOX, PILE, REAR, SHIP, SHIPS, SHIP_BOXES, type Scene, halfWidth } from "./scene";
+import { BERTHS, CRANE, CRANES, HERO, HULL_BOX, PILE, SHIP, SHIPS, SHIP_BOXES, type Scene, VESSELS, type Vessel, halfWidth } from "./scene";
 import { type Phase, type Pose, Harbor } from "./sim";
-import { approachesFor, smoothstep } from "./timeline";
+import { GRAB_HEAD, approachesFor, smoothstep } from "./timeline";
+import { COVER_ROLL } from "./vessels";
 import { WAKE_LEVELS, Wake } from "./wake";
 
 const CL = SHIP.y + SHIP.beam / 2;
 const NAMES = ["left", "middle", "right"];
-const label = (k: number, state: string) => `Container ship at the ${NAMES[k] ?? k + 1} berth, ${state}`;
+
+/** What each kind of ship is called, and what discharging it looks like, for the live region. */
+const SAY: Record<Vessel, { name: string; act: string; working: string; done: string }> = {
+  container: {
+    name: "Container ship",
+    act: "unload its containers onto the quay",
+    working: "two cranes are moving its containers onto the quay",
+    done: `${SHIP_BOXES} containers are on the quay`,
+  },
+  lpg: {
+    name: "LPG carrier",
+    act: "pump its cargo ashore",
+    working: "the loading arms are coupled and its gas is being pumped to the shore tanks",
+    done: "its cargo is in the shore tanks and the arms are stowed",
+  },
+  bulk: {
+    name: "Bulk carrier",
+    act: "discharge its coal",
+    working: "the grab unloader is emptying its holds onto the quay conveyor",
+    done: "its holds are empty and the covers are closed",
+  },
+};
+const say = (k: number) => SAY[VESSELS[k]!];
+const label = (k: number, state: string) => `${say(k).name} at the ${NAMES[k] ?? k + 1} berth, ${state}`;
 
 export interface EngineOptions {
   /** Ships are buttons that start their unloading (the hero); otherwise each unloads once berthed. */
@@ -21,7 +44,20 @@ export interface EngineOptions {
 
 /** Everything one camera needs: its initial markup and the live controller. */
 export function createEngine(scene: Scene, { interactive }: EngineOptions) {
-  const { ITEMS, CRANE_ITEMS, HULL_ITEMS, PILE_XS, P, VIEW_W, shift, hullHtml, ropesPath } = scene;
+  const { ITEMS, CRANE_ITEMS, HULL_ITEMS, ARM_ITEMS, PILE_XS, P, VIEW_W, shift, hullHtml, armPart, ropesPath } = scene;
+  /** A loading arm's part, cached by pose (reach and heave are both stepped). */
+  const armCache = new Map<string, ReturnType<typeof armPart>>();
+  const armOf = (arm: number, reach: number, heave: number) => {
+    const key = `${arm}:${reach.toFixed(3)}:${heave.toFixed(2)}`;
+    let part = armCache.get(key);
+    if (!part) {
+      part = armPart(arm, reach, heave);
+      if (armCache.size >= 256) armCache.delete(armCache.keys().next().value!);
+      armCache.set(key, part);
+    }
+    return part;
+  };
+  const ropeHead = (c: number) => (CRANES[c]!.kind === "grab" ? GRAB_HEAD : 1.1);
   const N = ITEMS.length;
   const approaches = approachesFor(scene);
   const newHarbor = () => new Harbor(approaches, interactive);
@@ -68,7 +104,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
         case "ropes": {
           const c = pose.cranes[o.crane]!;
           ox = c.x;
-          box = [-1.4, 1.4, c.y - 0.55, c.y + 0.55, c.z + 1.1, CRANE.trolleyZ];
+          box = [-1.4, 1.4, c.y - 0.55, c.y + 0.55, c.z + ropeHead(o.crane), CRANE.trolleyZ];
           break;
         }
         case "box":
@@ -76,6 +112,20 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
           oy = pose.boxes[o.box * 3 + 1]!;
           oz = pose.boxes[o.box * 3 + 2]!;
           break;
+        case "cover": {
+          const s = pose.ships[o.ship]!;
+          ox = BERTHS[o.ship]! + s.dx;
+          oy = s.dy + o.side * COVER_ROLL * s.open;
+          oz = s.heave;
+          break;
+        }
+        case "arm": {
+          // Drawn in world coordinates at berth 0 for its pose; only the berth shifts it.
+          const s = pose.ships[o.ship]!;
+          ox = BERTHS[o.ship]!;
+          box = armOf(o.arm, s.reach, s.heave)[o.part].box;
+          break;
+        }
       }
       offsets[i * 3] = ox;
       offsets[i * 3 + 1] = oy;
@@ -126,17 +176,19 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
       const o = item.owner;
       const html =
         o.kind === "hull"
-          ? hullHtml(0)
+          ? hullHtml(0, VESSELS[o.ship])
           : o.kind === "ropes"
-            ? `<path class="sh-rope" d="${ropesPath(harbor.pose.cranes[o.crane]!.y, harbor.pose.cranes[o.crane]!.z)}"/>`
-            : item.html;
+            ? `<path class="sh-rope" d="${ropesPath(harbor.pose.cranes[o.crane]!.y, harbor.pose.cranes[o.crane]!.z, ropeHead(o.crane))}"/>`
+            : o.kind === "arm"
+              ? armOf(o.arm, 0, 0)[o.part].html
+              : item.html;
       const off: Point3 = [offsets[i * 3]!, offsets[i * 3 + 1]!, offsets[i * 3 + 2]!];
       return `<g data-i="${i}" transform="${shift(off)}">${html}</g>`;
     }).join("");
     const moors = BERTHS.map((berth, k) => `<g data-moor="${k}" transform="${shift([berth, 0, 0])}">${scene.MOORING_HTML}</g>`).join("");
     const hits = interactive
       ? harbor.pose.ships
-          .map((s, k) => `<path class="sh-hit" data-ship="${k}" role="button" tabindex="0" aria-label="${label(k, "on its way in. Activate to unload its containers onto the quay.")}" d="${scene.SHIP_HIT}" transform="${shift([BERTHS[k]! + s.dx, s.dy, 0])}"/>`)
+          .map((s, k) => `<path class="sh-hit" data-ship="${k}" role="button" tabindex="0" aria-label="${label(k, `on its way in. Activate to ${say(k).act}.`)}" d="${scene.SHIP_HITS[VESSELS[k]!]}" transform="${shift([BERTHS[k]! + s.dx, s.dy, 0])}"/>`)
           .join("")
       : "";
     return (
@@ -185,7 +237,8 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
     const wake = new Wake();
     const hullHeave = new Float64Array(SHIPS).fill(NaN);
     const hullPaths = HULL_ITEMS.map((i) => Array.from(els[i]!.querySelectorAll<SVGPathElement>("path")));
-    const hullCache = new Map<number, string[]>();
+    const hullCache = new Map<string, string[]>();
+    const armKeys = ARM_ITEMS.map((arms) => arms.map(() => ""));
     const hitTransforms = hits.map(() => "");
     const ropeD = CRANE_ITEMS.map(() => "");
     const moorStyles = moors.map((lines) => lines.map(() => ""));
@@ -218,12 +271,12 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
       const hit = hits[k]!;
       hit.dataset.phase = phase;
       svg.dataset.phase = summary();
-      if (phase === "berthed") hit.setAttribute("aria-label", label(k, "alongside. Activate to unload its containers onto the quay."));
-      if (phase === "unloading") options.announce(`Unloading the ship at the ${NAMES[k]} berth: two cranes are moving its containers onto the quay.`);
+      if (phase === "berthed") hit.setAttribute("aria-label", label(k, `alongside. Activate to ${say(k).act}.`));
+      if (phase === "unloading") options.announce(`Discharging the ${say(k).name.toLowerCase()} at the ${NAMES[k]} berth: ${say(k).working}.`);
       if (phase === "unloaded") {
-        options.announce(`Unloaded: ${SHIP_BOXES} containers are on the quay at the ${NAMES[k]} berth.`);
+        options.announce(`Discharged at the ${NAMES[k]} berth: ${say(k).done}.`);
         hit.setAttribute("aria-disabled", "true");
-        hit.setAttribute("aria-label", label(k, `unloaded. ${SHIP_BOXES} containers are on the quay.`));
+        hit.setAttribute("aria-label", label(k, `discharged: ${say(k).done}.`));
       }
     };
 
@@ -298,7 +351,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
         // Re-sort when a part moves, ignoring the ships' swell (a few cm never changes the order).
         const k = i * 6;
         const kind = ITEMS[i]!.owner.kind;
-        const dz = kind === "ship" || kind === "hull" ? 0 : 1;
+        const dz = kind === "ship" || kind === "hull" || kind === "cover" ? 0 : 1;
         if (sorter.boxes[k] !== lastBoxes[k] || sorter.boxes[k + 2] !== lastBoxes[k + 2] || (dz && sorter.boxes[k + 4] !== lastBoxes[k + 4])) {
           moved = true;
           lastBoxes[k] = sorter.boxes[k]!;
@@ -309,18 +362,30 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
       pose.ships.forEach((ship, k) => {
         if (ship.heave === hullHeave[k]) return;
         hullHeave[k] = ship.heave;
-        let paths = hullCache.get(ship.heave);
+        const key = `${VESSELS[k]}:${ship.heave}`;
+        let paths = hullCache.get(key);
         if (!paths) {
-          paths = Array.from(hullHtml(ship.heave).matchAll(/\sd="([^"]*)"/g), (m) => m[1]!);
+          paths = Array.from(hullHtml(ship.heave, VESSELS[k]).matchAll(/\sd="([^"]*)"/g), (m) => m[1]!);
           if (hullCache.size >= 128) hullCache.delete(hullCache.keys().next().value!);
-          hullCache.set(ship.heave, paths);
+          hullCache.set(key, paths);
         }
         hullPaths[k]!.forEach((path, i) => {
           if (path.getAttribute("d") !== paths[i]) path.setAttribute("d", paths[i]!);
         });
       });
+      ARM_ITEMS.forEach((arms, k) => {
+        const s = pose.ships[k]!;
+        arms.forEach((i, j) => {
+          const key = `${s.reach.toFixed(3)}:${s.heave.toFixed(2)}`;
+          if (key === armKeys[k]![j]) return;
+          armKeys[k]![j] = key;
+          const o = ITEMS[i]!.owner;
+          if (o.kind !== "arm") return;
+          els[i]!.innerHTML = armOf(o.arm, s.reach, s.heave)[o.part].html;
+        });
+      });
       pose.cranes.forEach((c, k) => {
-        const d = ropesPath(c.y, c.z);
+        const d = ropesPath(c.y, c.z, ropeHead(k));
         if (d !== ropeD[k]) {
           ropeD[k] = d;
           ropes[k]!.setAttribute("d", d);
@@ -409,7 +474,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
 
     function trigger(k: number) {
       if (!harbor.request(k)) return;
-      if (harbor.phases[k] !== "berthed" || harbor.working >= 0) options.announce(`The ship at the ${NAMES[k]} berth will be unloaded when it is alongside and the cranes are free.`);
+      if (harbor.phases[k] !== "berthed") options.announce(`The ${say(k).name.toLowerCase()} at the ${NAMES[k]} berth will be discharged once it is alongside.`);
       if (harbor.reduced) still();
       kick();
     }
@@ -496,7 +561,6 @@ export interface HarborOptions {
 export type Engine = ReturnType<typeof createEngine>;
 
 export const HERO_ENGINE = createEngine(HERO, { interactive: true });
-export const REAR_ENGINE = createEngine(REAR, { interactive: false });
 
 /** The hero's engine under its original names (the depth proof and ShipHarbor use these). */
 export const { MARKUP, STATIC_MARKUP, WAKE_MARKUP, createHarbor, internals } = HERO_ENGINE;

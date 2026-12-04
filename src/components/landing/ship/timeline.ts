@@ -1,10 +1,13 @@
-// Motion as pure functions of time: each ship's approach, and the unloading job for each berth.
-// A job is the same choreography whichever ship it serves: crane 1 takes the bow-side bays, crane 0
-// the stern-side bays, each lifting top tier first and stacking on the quay behind the berth.
-// It runs on "process time" (nominal crane seconds); in the hero the sim advances it faster as the
-// job gets going, like a time-lapse, and slows it again for the last box. Cranes start and end at home.
+// Motion as pure functions of time: each ship's approach, and the discharge job for each berth.
+// The container berth's two cranes split the bays (crane 1 the bow side, crane 0 the stern side),
+// each lifting top tier first and stacking on the quay behind the berth. The bulk berth's grab
+// unloader works the holds one by one into its hopper once the covers have rolled open. The LPG
+// berth's loading arms swing out and couple, the cargo is pumped ashore, and they stow again.
+// Jobs run on "process time" (nominal seconds); in the hero the sim advances it faster as the job
+// gets going, like a time-lapse, and slows it again for the last of the cargo.
 
-import { BAY_QUEUE, BAYS, BERTHS, BOX, CONTAINERS, CRANE, CRANE_HOME, SHIPS, type Scene, bayCentre } from "./scene";
+import { BAY_QUEUE, BAYS, BERTHS, BOX, CONTAINERS, CRANE, CRANES, SHIP, SHIPS, type Scene, VESSELS, bayCentre } from "./scene";
+import { CARGO_TOP, GRAB, HATCHES, HOPPER } from "./vessels";
 
 export const smoother = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (t * (t * 6 - 15) + 10));
 export const smoothstep = (a: number, b: number, x: number) => {
@@ -123,30 +126,40 @@ export interface BoxPlan {
 
 export interface Job {
   ship: number;
-  cranes: CranePlan[];
+  /** The quay cranes this job drives, by crane index. */
+  cranes: Map<number, CranePlan>;
+  /** Containers moved, by container index (container berths only). */
   boxes: Map<number, BoxPlan>;
-  /** Process time when both cranes are home again. */
+  /** Hatch covers, 0 closed to 1 open (bulk berths only). */
+  covers?: Track;
+  /** Loading arms, 0 stowed to 1 coupled (LPG berths only). */
+  arms?: Track;
+  /** Process time when everything is home again. */
   end: number;
   lastDrop: number;
+  /** When each unit of cargo goes ashore (a box, a grab's load, a slug of gas), sorted. */
   drops: number[];
 }
 
-function planJob(ship: number): Job {
+const homeOf = (c: number): number => CRANES[c]!.home;
+
+/** The two container cranes split the ship's bays between them. */
+function containerJob(ship: number): Job {
   const berth = BERTHS[ship]!;
   const bays = [
     [0, 1, 2],
     [3, 4, 5],
   ];
-  const cranes: CranePlan[] = [];
+  const cranes = new Map<number, CranePlan>();
   const boxes = new Map<number, BoxPlan>();
   const ends: { t: number; cx: number }[] = [];
-  for (let c = 0; c < CRANE_HOME.length; c++) {
-    const x = new Track(CRANE_HOME[c]!);
+  for (let c = 0; c < 2; c++) {
+    const x = new Track(homeOf(c));
     const y = new Track(CRANE.parkY);
     const z = new Track(CRANE.parkZ);
-    // Crane 0 works the stern-side bays, so it sets off a beat behind crane 1.
-    let t = c === 0 ? 0.6 : 0;
-    let cx = CRANE_HOME[c]!;
+    // Crane 0 rests over the bow-side bays crane 1 works, so it moves off first.
+    let t = c === 0 ? 0 : 1.0;
+    let cx = homeOf(c);
     let ty = CRANE.parkY;
     let zs = CRANE.parkZ;
     let zShip = false;
@@ -191,24 +204,97 @@ function planJob(ship: number): Job {
     y.add({ t0: t, t1: t + D.park * 1.4, a: ty, b: CRANE.parkY });
     z.add({ t0: t + 0.2, t1: t + 0.2 + D.park * 1.4, a: zs, b: CRANE.parkZ });
     ends.push({ t: t + 0.2 + D.park * 1.4, cx });
-    cranes.push({ x, y, z });
+    cranes.set(c, { x, y, z });
   }
-  // Both cranes travel home together once the last box is down: crane 0 (right) leads.
+  // Both cranes travel home together once the last box is down: crane 1 (outermost) leads.
   let end = 0;
   const back = Math.max(...ends.map((e) => e.t));
   cranes.forEach((plan, c) => {
     const { cx } = ends[c]!;
-    const t0 = back + (c === 0 ? 0 : 0.5);
-    const g = gantryTime(CRANE_HOME[c]! - cx);
-    plan.x.add({ t0, t1: t0 + g, a: cx, b: CRANE_HOME[c]! });
+    const t0 = back + (c === 1 ? 0 : 0.5);
+    const g = gantryTime(homeOf(c) - cx);
+    plan.x.add({ t0, t1: t0 + g, a: cx, b: homeOf(c) });
     end = Math.max(end, t0 + g);
   });
   const drops = [...boxes.values()].map((p) => p.drop).sort((a, b) => a - b);
   return { ship, cranes, boxes, end, lastDrop: drops[drops.length - 1] ?? 0, drops };
 }
 
-/** One precomputed job per berth (cranes always start and finish at home). */
-export const JOBS: Job[] = Array.from({ length: SHIPS }, (_, k) => planJob(k));
+/** Grab loads taken from each hold. */
+const BITES = 3;
+/** The grab travels between hold and hopper at this height (bottom), clear of the hopper's rim. */
+const GRAB_SAFE = HOPPER.z + 1.6;
+
+/** The covers roll open, the grab unloader works hold by hold into its hopper, the covers close. */
+function bulkJob(ship: number): Job {
+  const berth = BERTHS[ship]!;
+  const c = CRANES.findIndex((k) => k.kind === "grab");
+  const home = homeOf(c);
+  const covers = new Track(0);
+  covers.add({ t0: 0.2, t1: 2.4, a: 0, b: 1 });
+  const x = new Track(home);
+  const y = new Track(CRANE.parkY);
+  const z = new Track(CRANE.parkZ);
+  const holdY = SHIP.y + SHIP.beam / 2;
+  const drops: number[] = [];
+  let t = 1.4;
+  let cx = home;
+  let ty = CRANE.parkY;
+  let zs = CRANE.parkZ;
+  // Up to the rail end first, then hold by hold back past its rest.
+  for (const hx of [...HATCHES].sort((a, b) => a - b)) {
+    const to = berth + hx;
+    const g = gantryTime(to - cx);
+    x.add({ t0: t, t1: t + g, a: cx, b: to });
+    cx = to;
+    t += g - 0.2;
+    for (let n = 0; n < BITES; n++) {
+      y.add({ t0: t, t1: t + D.travel, a: ty, b: holdY });
+      const lower0 = t + D.travel * 0.7;
+      z.add({ t0: lower0, t1: lower0 + D.lower * 1.3, a: zs, b: CARGO_TOP + 0.05, bShip: true });
+      const hoist0 = lower0 + D.lower * 1.3 + D.dwell * 2;
+      z.add({ t0: hoist0, t1: hoist0 + D.hoist * 1.4, a: CARGO_TOP + 0.05, b: GRAB_SAFE, aShip: true });
+      const travel0 = hoist0 + D.hoist * 1.2;
+      y.add({ t0: travel0, t1: travel0 + D.travel, a: holdY, b: HOPPER.y });
+      const drop0 = travel0 + D.travel * 0.8;
+      z.add({ t0: drop0, t1: drop0 + D.lower * 0.6, a: GRAB_SAFE, b: HOPPER.z + 0.3 });
+      drops.push(drop0 + D.lower * 0.6 + D.dwell);
+      const up0 = drop0 + D.lower * 0.6 + D.dwell * 2;
+      z.add({ t0: up0, t1: up0 + D.hoist * 0.6, a: HOPPER.z + 0.3, b: GRAB_SAFE });
+      t = up0 + D.hoist * 0.5;
+      ty = HOPPER.y;
+      zs = GRAB_SAFE;
+    }
+  }
+  y.add({ t0: t, t1: t + D.park * 1.4, a: ty, b: CRANE.parkY });
+  z.add({ t0: t + 0.2, t1: t + 0.2 + D.park * 1.4, a: zs, b: CRANE.parkZ });
+  const g = gantryTime(home - cx);
+  x.add({ t0: t + 0.4, t1: t + 0.4 + g, a: cx, b: home });
+  covers.add({ t0: t + 0.4, t1: t + 2.6, a: 1, b: 0 });
+  const end = Math.max(t + 0.4 + g, t + 2.6);
+  return { ship, cranes: new Map([[c, { x, y, z }]]), boxes: new Map(), covers, end, lastDrop: drops[drops.length - 1]!, drops };
+}
+
+/** Slugs of cargo the drops count in (the hull rises smoothly through them). */
+const SLUGS = 40;
+
+/** The arms swing out and couple, the tanks are pumped ashore, the arms uncouple and stow. */
+function lpgJob(ship: number): Job {
+  const arms = new Track(0);
+  arms.add({ t0: 0, t1: 3.2, a: 0, b: 1 });
+  const [p0, p1] = [3.8, 3.8 + 30];
+  const drops = Array.from({ length: SLUGS }, (_, i) => p0 + ((p1 - p0) * (i + 1)) / SLUGS);
+  arms.add({ t0: p1 + 0.8, t1: p1 + 4, a: 1, b: 0 });
+  return { ship, cranes: new Map(), boxes: new Map(), arms, end: p1 + 4, lastDrop: p1, drops };
+}
+
+/** One precomputed job per berth, for the vessel that lies there. */
+export const JOBS: Job[] = Array.from({ length: SHIPS }, (_, k) =>
+  VESSELS[k] === "container" ? containerJob(k) : VESSELS[k] === "bulk" ? bulkJob(k) : lpgJob(k),
+);
+
+/** The grab's hoist ropes reach its headblock this far above its bottom. */
+export const GRAB_HEAD = GRAB.h;
 
 /** Time-lapse rate: builds up over the first boxes, eases off for the last one. */
 export function processRate(job: Job, realSinceStart: number, process: number) {
@@ -220,7 +306,7 @@ export function processRate(job: Job, realSinceStart: number, process: number) {
   return 1 + (MAX - 1) * up * down;
 }
 
-/** Boxes ashore at process time t of a job. */
+/** Units of cargo ashore at process time t of a job. */
 export function droppedAt(job: Job, t: number) {
   let lo = 0;
   let hi = job.drops.length;

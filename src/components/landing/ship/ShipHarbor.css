@@ -62,6 +62,10 @@
 .sh-m-rust { --t: #d49a82; --s3: #c97c60; --s2: #bc694c; --s1: #b0573a; --s0: #944830; --o: #3a2117; --c: rgba(247, 245, 236, 0.25); }
 .sh-m-gold { --t: #ddca92; --s3: #cfb675; --s2: #c1a35c; --s1: #b39346; --s0: #977b3a; --o: #3b3120; --c: rgba(247, 245, 236, 0.3); }
 .sh-m-pale { --t: #f6f1d2; --s3: #f3edc8; --s2: #f0e9bf; --s1: #ece5b5; --s0: #d7d0a0; --o: #252820; --c: rgba(37, 40, 32, 0.25); }
+.sh-m-sea { --t: #93aaa5; --s3: #7b9792; --s2: #65837d; --s1: #4f6f6a; --s0: #3f5a56; --o: #1b2321; --c: rgba(247, 245, 236, 0.22); }
+.sh-m-maroon { --t: #9a5d4b; --s3: #864c3d; --s2: #733f32; --s1: #613428; --s0: #4c281f; --o: #241410; --c: rgba(247, 245, 236, 0.18); }
+.sh-m-tank { --t: #fdfcf6; --s3: #f5f3e8; --s2: #e9e6d6; --s1: #dcd9c6; --s0: #c3c0ab; --o: #252820; --c: rgba(37, 40, 32, 0.2); --l: rgba(37, 40, 32, 0.28); }
+.sh-m-coal { --t: #6f7168; --s3: #63655c; --s2: #57594f; --s1: #4b4d44; --s0: #3f4139; --o: #1b1d17; --c: rgba(247, 245, 236, 0.12); }
 
 /* Cargo: the broadside (--s1) shows each box's colour; ends catch the light. */
 .sh-k-cream { --t: #fdfcf6; --s3: #f7f5eb; --s2: #efecdf; --s1: #e5e2d1; --s0: #cdcab8; --o: #252820; --c: rgba(37, 40, 32, 0.2); --r: rgba(37, 40, 32, 0.16); --l: rgba(37, 40, 32, 0.34); }

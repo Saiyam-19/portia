@@ -7,7 +7,7 @@ import { VIEW_H, VIEW_W } from "./scene";
 import "./ShipHarbor.css";
 
 const LABEL =
-  "Isometric drawing of a container ship berthing alongside a quay with two ship-to-shore gantry cranes and an empty container yard. Activating the ship starts the cranes unloading its containers onto the quay.";
+  "Isometric drawing of a port with three berths: a container ship under two ship-to-shore cranes, an LPG carrier beside its loading arms and shore tanks, and a bulk carrier beside a grab unloader and coal stockpiles. Activating a ship starts its discharge.";
 
 /** The drawing never re-renders: the engine owns every node inside it. */
 const Drawing = memo(function Drawing() {
