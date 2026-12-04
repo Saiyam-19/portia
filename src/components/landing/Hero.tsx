@@ -8,7 +8,7 @@ import { ShipHarbor } from "./ship/ShipHarbor";
 
 const TITLE = (
   <>
-    Port costs,
+    Know the worth,
     <br />
     before you berth.
   </>
