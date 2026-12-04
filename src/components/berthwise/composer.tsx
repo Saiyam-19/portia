@@ -49,7 +49,7 @@ function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange
   const current = MODELS.find((m) => m.id === model)!
   if (!onChange) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 text-sm text-ink-2" title="A chat keeps the model it started with">
+      <span className="inline-flex items-center gap-1 px-1.5 text-[12px] text-ink-2" title="A chat keeps the model it started with">
         <current.icon className="size-3.5 text-ink-3" strokeWidth={2} />
         {current.name}
       </span>
@@ -59,7 +59,7 @@ function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange
     <div ref={anchor} className="relative">
       <Button
         variant="ghost"
-        size="sm"
+        size="xs"
         aria-expanded={open}
         aria-haspopup="menu"
         disabled={disabled}
@@ -77,7 +77,7 @@ function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange
         {current.name}
       </Button>
       <Popover open={open} origin="bottom-left" className="bottom-[calc(100%+8px)] left-0 w-44">
-        <div className="px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-ink-3">Model</div>
+        <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-ink-3">Model</div>
         <GlideMenu>
           {MODELS.map((m) => (
             <MenuItem
@@ -89,7 +89,7 @@ function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange
                 setOpen(false)
               }}
             >
-              <span className="block text-[13px] text-ink">{m.name}</span>
+              <span className="block text-[12.5px] text-ink">{m.name}</span>
             </MenuItem>
           ))}
         </GlideMenu>
@@ -194,7 +194,8 @@ export const Composer = forwardRef<
   }, [sentPulse])
 
   const hero = size === 'hero'
-  const typeClass = hero ? 'min-h-12 text-[15px] leading-[1.6]' : 'min-h-6 text-[14.5px] leading-[1.6]'
+  // Two lines of room to start, like T3 Code; the box grows only once the prompt outgrows it.
+  const typeClass = cn('min-h-[3.2em] leading-[1.6]', hero ? 'text-[14px]' : 'text-[13.5px]')
 
   return (
     <div ref={shell} className="relative">
@@ -206,7 +207,7 @@ export const Composer = forwardRef<
       >
         {menu && (
           <>
-            <div className="flex items-center gap-1.5 px-2 pt-1.5 pb-1 text-[11.5px] font-medium text-ink-3">
+            <div className="flex items-center gap-1.5 px-2 pt-1 pb-1 text-[11px] font-medium text-ink-3">
               {menu.kind === 'command' ? 'Commands' : (<><AtSign className="size-3" /> Ports & terminals</>)}
             </div>
             <GlideMenu activeIndex={activeIndex} className="scroll-quiet max-h-64 overflow-y-auto">
@@ -219,11 +220,11 @@ export const Composer = forwardRef<
                       onMouseEnter={() => setActive(i)}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => choose(i)}
-                      className="relative z-10 flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left"
+                      className="relative z-10 flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left"
                     >
-                      <c.icon className="size-4 text-ink-2" strokeWidth={1.9} />
-                      <span className="font-mono text-[12.5px] font-medium text-ink">{c.cmd}</span>
-                      <span className="truncate text-[12.5px] text-ink-3">{c.desc}</span>
+                      <c.icon className="size-3.5 text-ink-2" strokeWidth={1.9} />
+                      <span className="font-mono text-[12px] font-medium text-ink">{c.cmd}</span>
+                      <span className="truncate text-[12px] text-ink-3">{c.desc}</span>
                     </button>
                   ))
                 : menu.items.map((p, i) => (
@@ -234,17 +235,17 @@ export const Composer = forwardRef<
                       onMouseEnter={() => setActive(i)}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => choose(i)}
-                      className="relative z-10 flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left"
+                      className="relative z-10 flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left"
                     >
-                      <span className="flex size-5 items-center justify-center rounded-[6px] bg-accent-tint text-accent-ink">
+                      <span className="flex size-4.5 items-center justify-center rounded-[5px] bg-accent-tint text-accent-ink">
                         <Anchor className="size-3" strokeWidth={2.2} />
                       </span>
-                      <span className="truncate text-[13px] text-ink">{p.name}</span>
+                      <span className="truncate text-[12.5px] text-ink">{p.name}</span>
                       <span className="ml-auto truncate font-mono text-[10.5px] text-ink-3">{p.slug}</span>
                     </button>
                   ))}
             </GlideMenu>
-            <div className="mt-1 flex items-center gap-3 border-t border-line px-2 pt-1.5 pb-1 text-[11px] text-ink-3">
+            <div className="mt-1 flex items-center gap-3 border-t border-line px-2 pt-1.5 pb-1 text-[10.5px] text-ink-3">
               <span className="flex items-center gap-1"><Kbd keys={['↑', '↓']} className="ml-0" /> navigate</span>
               <span className="flex items-center gap-1"><Kbd keys={['↵']} className="ml-0" /> select</span>
               <span className="flex items-center gap-1"><Kbd keys={['esc']} className="ml-0" /> close</span>
@@ -256,8 +257,8 @@ export const Composer = forwardRef<
       <div
         onClick={() => ta.current?.focus()}
         className={cn(
-          'flex cursor-text flex-col rounded-[20px] bg-surface shadow-composer transition-shadow duration-200 focus-within:shadow-composer-focus',
-          hero ? 'gap-3 p-3 pt-3.5' : 'gap-2 p-2.5 pt-3',
+          'flex cursor-text flex-col rounded-[16px] bg-surface shadow-composer transition-shadow duration-200 focus-within:shadow-composer-focus',
+          hero ? 'gap-2 p-2.5 pt-3' : 'gap-1.5 p-2 pt-2.5',
         )}
       >
         {attachmentPreview}
@@ -343,7 +344,7 @@ export const Composer = forwardRef<
           <Tooltip label="Mention a port" kbd={['@']}>
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               aria-label="Mention a port"
               onClick={() => {
                 const next = value + (value && !value.endsWith(' ') ? ' @' : '@')
@@ -357,7 +358,7 @@ export const Composer = forwardRef<
               <AtSign strokeWidth={1.9} />
             </Button>
           </Tooltip>
-          <span className="mx-1 h-4 w-px bg-line-strong" />
+          <span className="mx-1 h-3.5 w-px bg-line-strong" />
           <ModelPicker model={model} onChange={onModelChange} disabled={busy || disabled} />
 
           <div className="ml-auto flex items-center gap-1.5">
@@ -368,7 +369,7 @@ export const Composer = forwardRef<
                 disabled={!busy && !canSend}
                 onClick={busy ? onStop : submit}
                 className={cn(
-                  'flex size-8 items-center justify-center rounded-[10px] transition-[background-color,color,transform,box-shadow] duration-200 enabled:active:scale-[0.96]',
+                  'flex size-7 items-center justify-center rounded-[9px] transition-[background-color,color,transform,box-shadow] duration-200 enabled:active:scale-[0.96]',
                   busy || canSend
                     ? 'bg-ink text-canvas shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(0_0_0/0.15)]'
                     : 'bg-hover-2 text-ink-3',
@@ -377,8 +378,8 @@ export const Composer = forwardRef<
               >
                 <IconSwap
                   on={busy}
-                  a={<ArrowUp className="size-4" strokeWidth={2.4} />}
-                  b={<Square className="size-3" fill="currentColor" strokeWidth={0} />}
+                  a={<ArrowUp className="size-3.5" strokeWidth={2.4} />}
+                  b={<Square className="size-2.5" fill="currentColor" strokeWidth={0} />}
                 />
               </button>
             </Tooltip>

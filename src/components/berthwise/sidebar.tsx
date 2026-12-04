@@ -13,11 +13,11 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'flex size-7 items-center justify-center rounded-[9px] bg-ink text-canvas shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.2)]',
+        'flex size-6 items-center justify-center rounded-[7px] bg-ink text-canvas shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(0_0_0/0.2)]',
         className,
       )}
     >
-      <LogoMark className="h-5 w-auto" aria-hidden />
+      <LogoMark className="h-4 w-auto" aria-hidden />
     </span>
   )
 }
@@ -53,7 +53,7 @@ function Row({
       onClick={onSelect}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative z-10 flex h-8 w-full items-center gap-2 rounded-[8px] px-2 text-left text-[13px] transition-colors duration-150',
+        'relative z-10 flex h-7 w-full items-center gap-2 rounded-[7px] px-2 text-left text-[12.5px] transition-colors duration-150',
         active ? 'bg-hover-2 font-medium text-ink' : 'text-ink-2 hover:text-ink',
       )}
     >
@@ -106,7 +106,7 @@ export function Sidebar({
 
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="flex h-13 shrink-0 items-center gap-2.5 px-3.5">
+      <div className="flex h-11 shrink-0 items-center gap-2.5 px-3.5">
         <Logo />
         <Tooltip label="Close sidebar" side="bottom" align="end" className="ml-auto">
           <Button variant="ghost" size="icon-sm" aria-label="Close sidebar" onClick={onCollapse}>
@@ -115,21 +115,21 @@ export function Sidebar({
         </Tooltip>
       </div>
 
-      <div className="flex flex-col gap-2 px-2.5 pt-1 pb-2">
+      <div className="flex flex-col gap-1 px-2.5 pt-1 pb-2">
         <Button
           variant="secondary"
-          size="md"
-          className="h-9 w-full justify-start"
+          size="sm"
+          className="w-full justify-start"
           leading={<SquarePen strokeWidth={1.9} />}
           onClick={onNew}
         >
           New chat
           <span className="ml-auto">
-            <span className="text-[11px] font-normal text-ink-3">Ctrl ⇧ O</span>
+            <span className="text-[10.5px] font-normal text-ink-3">Ctrl ⇧ O</span>
           </span>
         </Button>
-        {onArtifacts && <Button variant="ghost" size="md" className={`h-9 w-full justify-start ${artifactsActive ? 'bg-hover-2 text-ink' : ''}`} leading={<Files strokeWidth={1.9} />} onClick={onArtifacts} aria-current={artifactsActive ? 'page' : undefined}>Artifacts</Button>}
-        <label className="flex h-8 items-center gap-2 rounded-[9px] px-2.5 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
+        {onArtifacts && <Button variant="ghost" size="sm" className={`w-full justify-start ${artifactsActive ? 'bg-hover-2 text-ink' : ''}`} leading={<Files strokeWidth={1.9} />} onClick={onArtifacts} aria-current={artifactsActive ? 'page' : undefined}>Artifacts</Button>}
+        <label className="flex h-7 items-center gap-2 rounded-control px-2.5 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
           <Search className="size-3.5 shrink-0" strokeWidth={2} />
           <input
             ref={searchRef}
@@ -138,14 +138,14 @@ export function Sidebar({
             onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
             placeholder="Search chats"
             aria-label="Search chats"
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3"
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
           />
           {query ? (
             <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-ink-3 hover:text-ink">
               <X className="size-3.5" strokeWidth={2} />
             </button>
           ) : (
-            <span className="text-[11px]">Ctrl K</span>
+            <span className="text-[10.5px]">Ctrl K</span>
           )}
         </label>
       </div>
@@ -158,8 +158,8 @@ export function Sidebar({
         )}
         {groups.map((g) => (
           <div key={g.label} className="mt-3 first:mt-1">
-            <div className="flex h-7 items-center px-2 text-[11.5px] font-medium text-ink-3">{g.label}</div>
-            <GlideMenu className="flex flex-col gap-px" highlightClassName="inset-x-0 rounded-[8px] bg-hover-2/70">
+            <div className="flex h-6 items-center px-2 text-[11px] font-medium text-ink-3">{g.label}</div>
+            <GlideMenu className="flex flex-col gap-px" highlightClassName="inset-x-0 rounded-[7px] bg-hover-2/70">
               {g.items.map((c) => (
                 <Row
                   key={c.id}
@@ -175,7 +175,7 @@ export function Sidebar({
         {footer}
       </ScrollArea>
 
-      <div className="flex shrink-0 flex-col gap-1 border-t border-line px-2.5 pt-2 pb-2.5">
+      <div className="flex shrink-0 flex-col gap-1 border-t border-line px-2.5 py-2">
         {account}
       </div>
     </div>

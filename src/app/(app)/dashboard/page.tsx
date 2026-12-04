@@ -61,18 +61,18 @@ export default function DashboardPage() {
       <ScrollArea className="flex-1">
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
-          <h1 className="mb-7 text-center text-[26px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
+          <h1 className="mb-6 text-center text-[22px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
           <Composer size="hero" value={message} onChange={setMessage} onSend={() => void handleSubmit()} model={model} onModelChange={setModel} loading={loading} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} />
           {error && <Alert variant="destructive" className="mt-3"><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {PROMPTS.map(prompt => (
-              <button key={prompt.label} type="button" className="group flex items-start gap-3 rounded-card bg-surface/60 p-3 text-left shadow-hairline transition-[background-color,box-shadow] hover:bg-surface hover:shadow-raised disabled:opacity-50" disabled={loading}
+              <button key={prompt.label} type="button" className="group flex items-center gap-2.5 rounded-card bg-surface/60 p-2.5 text-left shadow-hairline transition-[background-color,box-shadow] hover:bg-surface hover:shadow-raised disabled:opacity-50" disabled={loading}
                 onClick={() => { setMessage(prompt.text); textareaRef.current?.focus() }}>
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-hover-2 text-ink-2 group-hover:bg-accent-tint group-hover:text-accent-ink"><prompt.icon className="size-4" strokeWidth={1.9} aria-hidden="true" /></span><span><span className="block text-[13px] font-medium text-ink">{prompt.label}</span><span className="block text-[12.5px] text-ink-3">{prompt.detail}</span></span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-hover-2 text-ink-2 group-hover:bg-accent-tint group-hover:text-accent-ink"><prompt.icon className="size-3.5" strokeWidth={1.9} aria-hidden="true" /></span><span><span className="block text-[12.5px] font-medium text-ink">{prompt.label}</span><span className="block text-[12px] text-ink-3">{prompt.detail}</span></span>
               </button>
             ))}
           </div>
-          <p className="mt-6 text-center text-[11.5px] text-ink-3">Type <span className="font-mono text-ink-2">/</span> for commands · <span className="font-mono text-ink-2">@</span> to mention a port · estimates use bundled tariff schedules</p>
+          <p className="mt-5 text-center text-[11px] text-ink-3">Type <span className="font-mono text-ink-2">/</span> for commands · <span className="font-mono text-ink-2">@</span> to mention a port · estimates use bundled tariff schedules</p>
           </div>
         </div>
       </ScrollArea>
