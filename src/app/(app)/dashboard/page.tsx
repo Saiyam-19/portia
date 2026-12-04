@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useMutation } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
 import { Calculator, List, Scale, Ship } from 'lucide-react'
-import { Logo } from '@/components/berthwise/sidebar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import Composer from '@/components/chat/composer'
 import WorkspaceHeader from '@/components/dashboard/workspace-header'
@@ -61,11 +60,7 @@ export default function DashboardPage() {
       <div className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
-          <div className="mb-7 flex flex-col items-center text-center">
-            <Logo className="mb-5 size-11 rounded-[13px] [&_svg]:h-[30px]" />
-            <p className="text-[13px] text-ink-3">Your port intelligence workspace</p>
-            <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
-          </div>
+          <h1 className="mb-7 text-center text-[26px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
           <Composer size="hero" value={message} onChange={setMessage} onSend={() => void handleSubmit()} model={model} onModelChange={setModel} loading={loading} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} />
           {error && <Alert variant="destructive" className="mt-3"><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
