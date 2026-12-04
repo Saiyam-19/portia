@@ -54,7 +54,6 @@ export default function Composer({ loading = false, onStop, onSend, attachments 
     <VisualComposer {...props} busy={loading && !!onStop} disabled={uploader.busy || (loading && !onStop)} onSend={onSend} onStop={onStop ?? (() => {})} hasAttachments={attachments.length > 0}
       attachmentPreview={<AttachmentChips files={attachments} onRemove={disabled ? undefined : id => onAttachmentsChange?.(attachments.filter(file => file.id !== id))} />}
       attachmentControl={<Tooltip label="Attach files"><Button variant="ghost" size="icon-sm" aria-label="Attach files" disabled={disabled || attachments.length >= MAX_TURN_ATTACHMENTS} onClick={() => setPicker(true)}><Paperclip strokeWidth={1.9} /></Button></Tooltip>} />
-    <p className="mt-2 px-2 text-xs text-ink-3">Uploaded files can be opened by anyone with their file link.</p>
     {uploader.busy && <p role="status" className="mt-2 px-2 text-xs text-ink-3">{uploader.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${uploader.progress}%`}</p>}
     {uploader.error && <p role="alert" className="mt-2 px-2 text-xs artifact-error">{uploader.error}</p>}
     <AttachmentPicker open={picker} onOpenChange={setPicker} selected={attachments} onSelect={file => append([file])} onUpload={() => input.current?.click()} />

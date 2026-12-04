@@ -106,7 +106,7 @@ export function Sidebar({
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex h-13 shrink-0 items-center gap-2.5 px-3.5">
-        <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Berthwise</span>
+        <Logo />
         <Tooltip label="Close sidebar" side="bottom" align="end" className="ml-auto">
           <Button variant="ghost" size="icon-sm" aria-label="Close sidebar" onClick={onCollapse}>
             <PanelLeft strokeWidth={1.8} />
