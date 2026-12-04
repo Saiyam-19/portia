@@ -6,6 +6,7 @@ export type Conversation = { id: string; title: string; updatedAt: number; pinne
 import { cn } from '@/lib/utils'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { GlideMenu } from '@/components/berthwise/ui/popover'
+import { LogoMark } from '@/components/landing/Logo'
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -15,11 +16,7 @@ export function Logo({ className }: { className?: string }) {
         className,
       )}
     >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 17c2.5 1.5 4.5 1.5 7 0s4.5-1.5 7 0 4.5 1.5 6 0" />
-        <path d="M5 13.5 6.5 8h11l1.5 5.5" />
-        <path d="M12 8V3.5M9.5 5h5" />
-      </svg>
+      <LogoMark className="h-5 w-auto" aria-hidden />
     </span>
   )
 }

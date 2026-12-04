@@ -4,7 +4,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { authClient } from '@/lib/auth/client'
-import { Anchor, Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
+import { LogoMark } from '@/components/landing/Logo'
 
 export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
   const searchParams = useSearchParams()
@@ -48,9 +49,7 @@ export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 py-12">
       {/* Logo */}
       <Link href="/" className="flex items-center gap-2 mb-8">
-        <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
-          <Anchor className="w-5 h-5 text-white" />
-        </div>
+        <LogoMark className="h-9 w-auto text-slate-900" aria-hidden />
         <span className="text-2xl font-bold text-slate-900 tracking-tight">Berthwise</span>
       </Link>
 
