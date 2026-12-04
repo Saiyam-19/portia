@@ -62,7 +62,7 @@ export default function DashboardPage() {
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
           <div className="mb-7 flex flex-col items-center text-center">
-            <Logo className="mb-5 size-11 rounded-[13px] [&_svg]:size-[22px]" />
+            <Logo className="mb-5 size-11 rounded-[13px] [&_svg]:h-[30px]" />
             <p className="text-[13px] text-ink-3">Your port intelligence workspace</p>
             <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
           </div>

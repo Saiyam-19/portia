@@ -493,7 +493,7 @@
   font-size: 12px;
 }
 .hw-a svg.hw-a-mark {
-  width: 16px;
+  width: auto;
   height: 16px;
 }
 .hw-a p {

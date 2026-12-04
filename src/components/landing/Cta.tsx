@@ -13,7 +13,7 @@ export function Cta() {
       <div className="cta-card">
         <Image className="cta-photo" src="/media/cta.webp" alt="" fill sizes="100vw" />
         <div className="cta-body">
-          <LogoMark className="cta-mark" body="#fff" aria-hidden="true" />
+          <LogoMark className="cta-mark" aria-hidden="true" />
           <h2 className="cta-title">
             Plain sailing
             <br />

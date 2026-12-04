@@ -533,7 +533,7 @@ html::-webkit-scrollbar {
 }
 .loader-mark {
   position: relative;
-  width: 72px;
+  width: 46px;
 }
 .loader-mark svg {
   display: block;
@@ -552,7 +552,7 @@ html::-webkit-scrollbar {
 }
 @media (max-width: 767px) {
   .loader-mark {
-    width: 56px;
+    width: 36px;
   }
 }
 
@@ -672,7 +672,8 @@ html::-webkit-scrollbar {
   letter-spacing: -0.01em;
 }
 .nav-mark {
-  width: 21px;
+  width: auto;
+  height: 26px;
   flex-shrink: 0;
 }
 .nav-wordmark-rest {
@@ -1104,7 +1105,7 @@ html::-webkit-scrollbar {
   color: #fff;
 }
 .cta-mark {
-  width: 64px;
+  height: 80px;
   margin-bottom: 24px;
 }
 .cta-title {
@@ -1166,7 +1167,7 @@ html::-webkit-scrollbar {
     clip-path: inset(0 round 64px);
   }
   .cta-mark {
-    width: 120px;
+    height: 140px;
     margin-bottom: 32px;
   }
   .cta-title {
@@ -1234,7 +1235,7 @@ html::-webkit-scrollbar {
 }
 .footer-mark {
   display: block;
-  width: 43px;
+  height: 52px;
   margin-bottom: 12px;
 }
 @media (max-width: 767px) {
@@ -1243,7 +1244,7 @@ html::-webkit-scrollbar {
     gap: 16px;
   }
   .footer-mark {
-    width: 34px;
+    height: 40px;
     flex-shrink: 0;
     margin-bottom: 0;
   }

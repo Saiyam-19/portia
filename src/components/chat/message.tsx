@@ -51,7 +51,7 @@ export default function Message({ role, segments, streaming, interrupted, formDi
     catch { setCopyState('error') }
   }
   return <article aria-label="Berthwise response" className="group/message min-w-0">
-    <div className="mb-3 flex items-center gap-2.5"><Logo className="size-6 rounded-[7px] [&_svg]:size-3.5" /><span className="text-[13px] font-semibold text-ink">Berthwise</span>{streaming && <span className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" aria-hidden />}{interrupted && !tools.length && <span className="text-xs text-destructive">Interrupted · partial work</span>}</div>
+    <div className="mb-3 flex items-center gap-2.5"><Logo className="size-6 rounded-[7px] [&_svg]:h-4" /><span className="text-[13px] font-semibold text-ink">Berthwise</span>{streaming && <span className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" aria-hidden />}{interrupted && !tools.length && <span className="text-xs text-destructive">Interrupted · partial work</span>}</div>
     <div className="space-y-3">
       {!streaming && tools.length > 0 && <ToolHistory steps={tools} interrupted={interrupted} />}
       {segments.map((segment, index) => {
