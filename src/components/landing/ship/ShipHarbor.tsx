@@ -2,18 +2,23 @@
 
 import { memo, useEffect, useRef } from "react";
 import { settle } from "@/lib/landing/boot";
-import { MARKUP, STATIC_MARKUP, WAKE_MARKUP, createHarbor } from "./engine";
+import { MARKUP, STATIC_BOX, STATIC_SRC, WAKE_MARKUP, createHarbor } from "./engine";
 import { VIEW_H, VIEW_W } from "./scene";
 import "./ShipHarbor.css";
 
 const LABEL =
   "Isometric drawing of a port with three berths: a container ship under two ship-to-shore cranes, an LPG carrier beside its loading arms and shore tanks, and a bulk carrier beside a grab unloader and coal stockpiles. Activating a ship starts its discharge.";
 
+/** The static image's box, in percentages of the drawing's. */
+const [bx, by, bw] = STATIC_BOX;
+const STATIC_STYLE = { left: `${(bx / VIEW_W) * 100}%`, top: `${(by / VIEW_H) * 100}%`, width: `${(bw / VIEW_W) * 100}%` };
+
 /** The drawing never re-renders: the engine owns every node inside it. */
 const Drawing = memo(function Drawing() {
   return (
     <>
-      <svg className="sh-static" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: STATIC_MARKUP }} />
+      {/* oxlint-disable-next-line nextjs/no-img-element -- an svg data uri drawn once; next/image has nothing to optimise */}
+      <img className="sh-static" src={STATIC_SRC} alt="" aria-hidden="true" decoding="sync" style={STATIC_STYLE} />
       <svg className="sh-water" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: WAKE_MARKUP }} />
       <svg
       className="sh-svg"

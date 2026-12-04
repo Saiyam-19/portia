@@ -375,6 +375,8 @@ export function buildScene(frame: Frame) {
 
   /** Shared drawings, placed with <use> wherever a part repeats. */
   const DEFS: string[] = [];
+  /** Those used only by the static layer, which is an image of its own and carries its own copies. */
+  const STATIC_DEFS: string[] = [];
 
   const path = (cls: string, d: string) => (d ? `<path class="${cls}" d="${d}"/>` : "");
 
@@ -438,7 +440,7 @@ export function buildScene(frame: Frame) {
   {
     const b = boxOf(0, 0, 0, BOX.l, BOX.w, BOX.h, P);
     const shades = b.shades.map((d, i) => path(`sh-${i}`, d)).join("");
-    DEFS.push(`<g id="${YARD_BOX}">${path("sh-f", b.fill)}${shades}${path("sh-t", b.top)}${path("sh-o", b.outline)}</g>`);
+    (rear ? DEFS : STATIC_DEFS).push(`<g id="${YARD_BOX}">${path("sh-f", b.fill)}${shades}${path("sh-t", b.top)}${path("sh-o", b.outline)}</g>`);
   }
 
   // ---------------------------------------------------------------- quay (base layers, never sorted)
@@ -470,7 +472,7 @@ export function buildScene(frame: Frame) {
     // The fenders hang on the seaward face, out of sight from behind.
     const fenders: string[] = [];
     if (!rear) {
-      DEFS.push(`<g id="${ref("fender")}">${solid(slabOf({ x: -1.1, y: 0, w: 2.2, d: 1.45, r: 0.5 }, 0.4, 2.3, P, 4), "dark", lines(ringSeam([[-1.1, 0], [1.1, 0], [1.1, 1.45], [-1.1, 1.45]], 1.55, P), "sh-hl"))}</g>`);
+      STATIC_DEFS.push(`<g id="${ref("fender")}">${solid(slabOf({ x: -1.1, y: 0, w: 2.2, d: 1.45, r: 0.5 }, 0.4, 2.3, P, 4), "dark", lines(ringSeam([[-1.1, 0], [1.1, 0], [1.1, 1.45], [-1.1, 1.45]], 1.55, P), "sh-hl"))}</g>`);
       for (let x = QUAY.x1 - 10; x > QUAY.x0; x -= 15) if (visible(x)) fenders.push(`<use href="#${ref("fender")}" transform="${shift([x, 0, 0])}"/>`);
     }
     return [solid(slab, "concrete", lines(top.join(""), "sh-k") + lines(face, "sh-l") + lines(rails.join(""), "sh-rail")), coping, ...fenders].join("");
@@ -501,7 +503,7 @@ export function buildScene(frame: Frame) {
       braces.push(seg([a, PILE.y, hi], [b, PILE.y, lo], P), seg([a, PILE.y, lo], [b, PILE.y, hi], P));
     }
     // Every pile is the same column, so one is drawn and the rest are placed copies (far to near).
-    DEFS.push(`<g id="${ref("pile")}">${solid(cylinderOf(0, 0, PILE.r, PILE_FOOT, PILE.cap - PILE_FOOT, P, 14), "pile")}</g>`);
+    STATIC_DEFS.push(`<g id="${ref("pile")}">${solid(cylinderOf(0, 0, PILE.r, PILE_FOOT, PILE.cap - PILE_FOOT, P, 14), "pile")}</g>`);
     const columns = [...PILE_XS].reverse().map((x) => `<use href="#${ref("pile")}" transform="${shift([x, PILE.y, 0])}"/>`).join("");
     const cap = solid(boxOf(QUAY.x0, PILE.y - 0.7, PILE.cap, QUAY.x1, PILE.y + 0.7, QUAY.under, P), "pile");
     return lines(braces.join(""), "sh-brace") + columns + cap;
@@ -957,6 +959,7 @@ export function buildScene(frame: Frame) {
   const BASE_HTML = rear ? "" : quayBase();
   const YARD_HTML = standingYard();
   const DEFS_HTML = `<defs>${DEFS.join("")}</defs>`;
+  const STATIC_DEFS_HTML = `<defs>${STATIC_DEFS.join("")}</defs>`;
   /** Mooring lines of one ship at berth 0 (each ship's group is shifted to its berth). */
   const MOORING_HTML = MOORING.map((m) => `<path class="sh-moor" pathLength="1" d="${mooringPath(m)}"/>`).join("");
 
@@ -1011,6 +1014,7 @@ export function buildScene(frame: Frame) {
     BASE_HTML,
     YARD_HTML,
     DEFS_HTML,
+    STATIC_DEFS_HTML,
     MOORING_HTML,
     SHIP_HITS,
     shift,
