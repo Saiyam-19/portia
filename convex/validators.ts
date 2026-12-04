@@ -42,6 +42,7 @@ export const vFormResponse = v.object({
 /** Display projection of one assistant response; the model-facing history lives in the libfx session. */
 export const vSegment = v.union(
   v.object({ type: v.literal("text"), text: v.string() }),
+  v.object({ type: v.literal("reasoning"), text: v.string() }),
   v.object({ type: v.literal("tool"), id: v.string(), name: v.string(), status: v.union(v.literal("done"), v.literal("error"), v.literal("running")) }),
   v.object({ type: v.literal("form"), form: vForm }),
 );

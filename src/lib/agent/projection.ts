@@ -27,7 +27,7 @@ const STOP_ERRORS: Record<string, string> = {
 
 /**
  * Folds one turn's stream lines into the display projection and the public events
- * the browser receives. Reasoning, tool inputs and tool outputs stay server-side;
+ * the browser receives. Tool inputs and outputs stay server-side;
  * only a successfully shown form is published, because the user has to answer it.
  */
 export class TurnFold {
@@ -53,6 +53,13 @@ export class TurnFold {
         if (last?.type === "text") last.text += line.delta;
         else this.segments.push({ type: "text", text: line.delta });
         return [{ type: "text", delta: line.delta }];
+      }
+      case "reasoning_delta": {
+        if (!line.delta) return [];
+        const last = this.segments.at(-1);
+        if (last?.type === "reasoning") last.text += line.delta;
+        else this.segments.push({ type: "reasoning", text: line.delta });
+        return [{ type: "reasoning", delta: line.delta }];
       }
       case "tool_start": {
         if (!line.id || !line.name) return [];

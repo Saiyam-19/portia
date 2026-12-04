@@ -35,6 +35,8 @@ const turnView = v.object({
   status: vTurnStatus,
   error: v.union(v.string(), v.null()),
   usage: v.union(vUsage, v.null()),
+  startedAt: v.number(),
+  updatedAt: v.number(),
 });
 
 function viewConversation(conversation: Doc<"conversations">) {
@@ -106,6 +108,8 @@ export const turns = query({
         status: turn.status,
         error: turn.error ?? null,
         usage: turn.usage ?? null,
+        startedAt: turn.startedAt,
+        updatedAt: turn.updatedAt,
       })),
     };
   },

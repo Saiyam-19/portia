@@ -141,7 +141,7 @@ export function createAnthropicFetch(options: { apiKey: string; ledger: UsageLed
       ...(tools.length ? { tools, tool_choice: { type: body.tool_choice === "none" ? "none" : "auto" } } : {}),
       // Caches the whole history at its last block, on top of the tools + system breakpoint.
       cache_control: { type: "ephemeral" },
-      thinking: { type: "adaptive", display: "omitted", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+      thinking: { type: "adaptive", display: "summarized", block_binding: { prefix_mismatch_behavior: "drop_block" } },
       ...(EFFORT[body.model] ? { output_config: { effort: EFFORT[body.model] } } : {}),
       // On a policy decline, Anthropic reruns the request on the model's default fallback.
       fallbacks: "default",
@@ -162,6 +162,10 @@ export function createAnthropicFetch(options: { apiKey: string; ledger: UsageLed
           for (let next = first; !next.done; next = await events.next()) {
             const event = next.value;
             if (event.type === "message_start") id = event.message.id;
+            else if (event.type === "content_block_delta" && event.delta.type === "thinking_delta" && event.delta.thinking) {
+              // OpenRouter's field for reasoning text, which libfx turns into reasoning_delta lines.
+              controller.enqueue(chunk(id, body.model, delta({ role: "assistant", reasoning: event.delta.thinking })));
+            }
             else if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
               controller.enqueue(chunk(id, body.model, delta({ role: "assistant", content: event.delta.text })));
               wroteText = true;

@@ -6,6 +6,7 @@ import type { MountedArtifact } from '../artifacts/shared';
 
 export type Segment =
   | { type: "text"; text: string }
+  | { type: "reasoning"; text: string }
   | { type: "tool"; id: string; name: string; status: "running" | "done" | "error" }
   | { type: "form"; form: FormDefinition };
 
