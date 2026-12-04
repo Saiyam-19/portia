@@ -59,12 +59,13 @@ export type ChatRequest = z.infer<typeof chatRequestSchema>;
 export const conversationRequestSchema = z.object({ conversationId: z.string().min(1).max(200) }).strict();
 
 /**
- * The NDJSON events the browser receives for one turn: answer text and tool
- * activity only. Reasoning, tool inputs and tool outputs stay on the server.
+ * The NDJSON events the browser receives for one turn: answer text, the model's
+ * summarized reasoning and tool activity. Tool inputs and outputs stay on the server.
  */
 export type PublicEvent =
   | { type: "start"; requestId: string }
   | { type: "text"; delta: string }
+  | { type: "reasoning"; delta: string }
   | { type: "tool"; id: string; name: string; status: "running" | "done" | "error" }
   | { type: "form"; form: FormDefinition }
   | { type: "end"; status: "completed" | "waiting" | "cancelled" | "error"; error?: string };
