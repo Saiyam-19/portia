@@ -10,10 +10,10 @@ export function FileDialog({ open, onOpenChange, title, description, children }:
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-50 bg-black/35 data-[state=open]:animate-in data-[state=closed]:animate-out motion-reduce:animate-none" />
-      <Dialog.Content className="app-root fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-[calc(100%-32px)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-surface p-5 text-ink shadow-raised focus:outline-none sm:p-6">
-        <div className="mb-5 flex shrink-0 items-start gap-3">
-          <div className="min-w-0 flex-1"><Dialog.Title className="text-base font-semibold break-words">{title}</Dialog.Title><Dialog.Description className="mt-1 text-[13px] text-ink-3">{description}</Dialog.Description></div>
-          <Dialog.Close asChild><Button variant="ghost" size="icon-sm" aria-label="Close dialog"><X className="size-4" /></Button></Dialog.Close>
+      <Dialog.Content className="app-root fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-[calc(100%-32px)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-surface p-4 text-ink shadow-raised focus:outline-none sm:p-5">
+        <div className="mb-4 flex shrink-0 items-start gap-3">
+          <div className="min-w-0 flex-1"><Dialog.Title className="text-[14px] font-semibold break-words">{title}</Dialog.Title><Dialog.Description className="mt-0.5 text-[12.5px] text-ink-3">{description}</Dialog.Description></div>
+          <Dialog.Close asChild><Button variant="ghost" size="icon-xs" aria-label="Close dialog"><X /></Button></Dialog.Close>
         </div>
         <ScrollArea>{children}</ScrollArea>
       </Dialog.Content>

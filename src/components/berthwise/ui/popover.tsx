@@ -102,7 +102,7 @@ export function Popover({
       inert={!open}
       aria-hidden={!open}
       className={cn(
-        't-dropdown absolute z-40 rounded-[12px] bg-surface p-1 shadow-overlay',
+        't-dropdown absolute z-40 rounded-[10px] bg-surface p-1 shadow-overlay',
         ORIGIN[origin],
         state,
         className,
@@ -198,14 +198,14 @@ export function MenuItem({
       data-menu-row
       onClick={onSelect}
       className={cn(
-        'relative z-10 flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px]',
+        'relative z-10 flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left text-[12.5px] [&_svg]:size-3.5',
         'transition-colors duration-100 [&_svg]:size-4 [&_svg]:shrink-0',
         danger ? 'text-red' : 'text-ink',
       )}
     >
       {icon && <span className={cn('flex', danger ? 'text-red' : 'text-ink-2')}>{icon}</span>}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint && <span className="text-[11.5px] text-ink-3">{hint}</span>}
+      {hint && <span className="text-[11px] text-ink-3">{hint}</span>}
       {selected !== undefined && (
         <svg
           viewBox="0 0 24 24"
