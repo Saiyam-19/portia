@@ -8,6 +8,7 @@ import { BERTHS, CRANE, CRANES, HERO, HULL_BOX, PILE, SHIP, SHIPS, SHIP_BOXES, t
 import { type Phase, type Pose, Harbor } from "./sim";
 import { GRAB_HEAD, approachesFor, smoothstep } from "./timeline";
 import { COVER_ROLL } from "./vessels";
+import { PAINT_CSS } from "./paint";
 import { WAKE_LEVELS, Wake } from "./wake";
 
 const CL = SHIP.y + SHIP.beam / 2;
@@ -43,8 +44,11 @@ export interface EngineOptions {
 }
 
 /** Everything one camera needs: its initial markup and the live controller. */
+/** An svg as a data uri, escaping only what a url can't carry (its attributes move to single quotes). */
+const svgUri = (svg: string) => `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[\r\n%#()<>?[\\\]^`{|}]/g, encodeURIComponent)}`;
+
 export function createEngine(scene: Scene, { interactive }: EngineOptions) {
-  const { ITEMS, CRANE_ITEMS, HULL_ITEMS, ARM_ITEMS, PILE_XS, P, VIEW_W, shift, hullHtml, armPart, ropesPath } = scene;
+  const { ITEMS, CRANE_ITEMS, HULL_ITEMS, ARM_ITEMS, PILE_XS, P, VIEW_W, VIEW_H, shift, hullHtml, armPart, ropesPath } = scene;
   /** A loading arm's part, cached by pose (reach and heave are both stepped). */
   const armCache = new Map<string, ReturnType<typeof armPart>>();
   const armOf = (arm: number, reach: number, heave: number) => {
@@ -192,6 +196,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
           .join("")
       : "";
     return (
+      `<style>${PAINT_CSS}</style>` +
       scene.DEFS_HTML +
       `<g class="sh-moors">${moors}</g>` +
       `<g class="sh-items">${items}</g>` +
@@ -199,10 +204,22 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
     );
   })();
 
-  // Cache the stationary artwork together; all harbour layers remain above the ocean. Seen from
-  // behind, the standing yard is the nearest thing in view, so it goes on a layer over the drawing
-  // (the strip's sea is a live ocean canvas, under everything).
-  const STATIC_MARKUP = scene.rear ? "" : `<g class="sh-piles">${scene.PILES_HTML}</g><g class="sh-base">${scene.BASE_HTML}${scene.YARD_HTML}</g>`;
+  /**
+   * The stationary artwork (piles, quay deck, standing yard) as one image. It never changes, but
+   * drawn inline its thousands of paths are re-layerized by the browser on every scrolling frame;
+   * an image is a single item. It carries its own copies of the parts it repeats and the drawing's
+   * paint, and its box runs a drawing's width past either side and a drawing's height below, where
+   * the quay and piles run on (the hero clips them). Seen from behind, the standing yard is the
+   * nearest thing in view, so it goes on a layer over the drawing instead.
+   */
+  const STATIC_BOX = [-VIEW_W, 0, 3 * VIEW_W, 2 * VIEW_H] as const;
+  const STATIC_SRC = scene.rear
+    ? ""
+    : svgUri(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${STATIC_BOX.join(" ")}">` +
+          `<style>${PAINT_CSS.replace(/\/\*[\s\S]*?\*\//g, "")} path { vector-effect: non-scaling-stroke; }</style>` +
+          `${scene.STATIC_DEFS_HTML}<g class="sh-piles">${scene.PILES_HTML}</g><g class="sh-base">${scene.BASE_HTML}${scene.YARD_HTML}</g></svg>`,
+      );
   const FRONT_MARKUP = scene.rear ? scene.YARD_HTML : "";
 
   /**
@@ -549,7 +566,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
     };
   }
 
-  return { MARKUP, STATIC_MARKUP, FRONT_MARKUP, WAKE_MARKUP, createHarbor, internals };
+  return { MARKUP, STATIC_SRC, STATIC_BOX, FRONT_MARKUP, WAKE_MARKUP, createHarbor, internals };
 }
 
 export interface HarborOptions {
@@ -563,4 +580,4 @@ export type Engine = ReturnType<typeof createEngine>;
 export const HERO_ENGINE = createEngine(HERO, { interactive: true });
 
 /** The hero's engine under its original names (the depth proof and ShipHarbor use these). */
-export const { MARKUP, STATIC_MARKUP, WAKE_MARKUP, createHarbor, internals } = HERO_ENGINE;
+export const { MARKUP, STATIC_SRC, STATIC_BOX, WAKE_MARKUP, createHarbor, internals } = HERO_ENGINE;

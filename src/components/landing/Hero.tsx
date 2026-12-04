@@ -24,6 +24,7 @@ export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) 
   const root = useRef<HTMLElement>(null);
   const [start, setStart] = useState(false);
   const [covered, setCovered] = useState(false);
+  const [sunk, setSunk] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -84,7 +85,17 @@ export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) 
         ScrollTrigger.removeEventListener("refresh", rescale);
       });
 
-      // Once the sheet's top passes the viewport top the hero is masked; pause its loops.
+      // The harbour fills the hero's lower part, so the rising sheet hides it first: once the sheet's
+      // top passes the figure's, it rests (and the rest of the rise has the frame to itself). Once
+      // the sheet's top passes the viewport top, the whole hero is masked.
+      const figure = el.querySelector<HTMLElement>(".hero-figure");
+      ScrollTrigger.create({
+        trigger: sheetEl,
+        // Where the figure sits while the hero is stuck: its offset in the hero, plus the hero's sticky top.
+        start: () => `top ${Math.min(0, window.innerHeight - el.offsetHeight) + (figure?.offsetTop ?? 0)}px`,
+        onEnter: () => setSunk(true),
+        onLeaveBack: () => setSunk(false),
+      });
       ScrollTrigger.create({
         trigger: sheetEl,
         start: "top top",
@@ -113,7 +124,7 @@ export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) 
     <section ref={root} id="top" className={covered ? "hero is-covered" : "hero"}>
       {/* The harbour sits in the lower 45% of the hero, under the copy. */}
       <div className="hero-figure">
-        <ShipHarbor start={start} paused={covered} />
+        <ShipHarbor start={start} paused={sunk} />
       </div>
       <div className="hero-grid">
         <div className="hero-copy" data-copy>
