@@ -311,3 +311,45 @@ export function loftOf(bottom: Plane[], zb: number, top: Plane[], zt: number, P:
 }
 
 export const num = tenth;
+
+/**
+ * A horizontal cylinder along world x or y (pressure tanks, pipes, couplers), centred on the other
+ * plan coordinate `c` at height `cz`, from `a0` to `a1` along its axis. Facets are banded by their
+ * normal like `extrude`, the up-facing ones take the top tone, and the end toward the viewer is
+ * capped.
+ */
+export function drumOf(axis: "x" | "y", a0: number, a1: number, c: number, cz: number, r: number, P: Projection, steps = 24): SolidPaths {
+  const v = viewOf(P);
+  const at = (s: number, ang: number): Point3 =>
+    axis === "x" ? [s, c + r * Math.cos(ang), cz + r * Math.sin(ang)] : [c + r * Math.cos(ang), s, cz + r * Math.sin(ang)];
+  const angs = Array.from({ length: steps }, (_, i) => (i / steps) * Math.PI * 2);
+  const buckets: string[][] = Array.from({ length: SHADES }, () => []);
+  const tops: string[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = angs[i]!;
+    const b = angs[(i + 1) % steps]! + (i + 1 === steps ? Math.PI * 2 : 0);
+    const m = (a + b) / 2;
+    const n: Point3 = axis === "x" ? [0, Math.cos(m), Math.sin(m)] : [Math.cos(m), 0, Math.sin(m)];
+    if (dot3(n, v) <= 1e-6) continue;
+    const face = pathOf(oriented([at(a0, a), at(a0, b), at(a1, b), at(a1, a)].map((p) => iso(p, P))), true);
+    if (n[2] > 0.8) tops.push(face);
+    else buckets[shadeOf(n[0], n[1], P)]!.push(face);
+  }
+  const end = Math.sign(axis === "x" ? v[0] : v[1]) || 1;
+  const capRing = angs.map((a) => iso(at(end > 0 ? a1 : a0, a), P));
+  buckets[shadeOf(axis === "x" ? end : 0, axis === "y" ? end : 0, P)]!.push(pathOf(oriented(capRing), true));
+  const hull = convexHull([...angs.map((a) => iso(at(a0, a), P)), ...capRing, ...angs.map((a) => iso(at(a1, a), P))]);
+  return { fill: pathOf(hull, true), outline: pathOf(hull, true), crease: pathOf(capRing, true), top: tops.join(""), shades: buckets.map((b) => b.join("")) };
+}
+
+/** A girth weld or band round a drum at `s` along its axis: the half of the ring that faces the viewer. */
+export function drumSeam(axis: "x" | "y", s: number, c: number, cz: number, r: number, P: Projection) {
+  const v = viewOf(P);
+  const phi = Math.atan2(v[2], axis === "x" ? v[1] : v[0]);
+  const pts: Point3[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const a = phi - Math.PI / 2 + (Math.PI * i) / 16;
+    pts.push(axis === "x" ? [s, c + r * Math.cos(a), cz + r * Math.sin(a)] : [c + r * Math.cos(a), s, cz + r * Math.sin(a)]);
+  }
+  return poly(pts, P);
+}
