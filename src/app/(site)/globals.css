@@ -525,7 +525,8 @@ html::-webkit-scrollbar {
   z-index: 200;
   display: grid;
   place-items: center;
-  background: var(--paper);
+  /* the how-it-works gradient's last stop (EST in depth/Gradient.tsx) */
+  background: #f4e3c5;
   border-radius: 0 0 32px 32px;
 }
 .is-loading {
@@ -1092,6 +1093,8 @@ html::-webkit-scrollbar {
   height: 100%;
   object-fit: cover;
   object-position: 50% 62%;
+  /* lets the dark --sea card show through so the white mark and copy read */
+  opacity: 0.7;
 }
 .cta-body {
   position: absolute;
