@@ -102,7 +102,7 @@ export function Depth() {
             <h2 id="depth-title" className="depth-title">
               In port costs, speed comes from depth.
             </h2>
-            <p className="depth-sub">Estimates built from published tariffs, read line by line, and kept current as rates change.</p>
+            <p className="depth-sub">Port cost estimates based on the latest published tariffs, with rate revisions applied from their effective dates.</p>
           </header>
           <div className="hw-row" data-row>
             <HowCards />

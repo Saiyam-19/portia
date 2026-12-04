@@ -2,35 +2,22 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-// Answers lean only on what the site already says (published schedules, before GST, IMO look-up).
 const ITEMS = [
   {
-    q: "What does Berthwise estimate?",
-    a: "The charges for a vessel’s call at an Indian port: port dues, pilotage, berth hire, towage and mooring, itemised line by line with a total before GST.",
+    q: "What does Berthwise do?",
+    a: "Berthwise calculates itemised port cost estimates using the latest documented tariffs. Each estimate reflects your vessel’s size and the services you need. It generates customised Pro Forma Disbursement Account (PDA) sheets for agents, shipowners and charterers. Compare itemised estimates across ports and see how each charge was calculated.",
   },
   {
-    q: "Where do the rates come from?",
-    a: "From each port’s published scale of rates. Every line in an estimate points back to the section of the schedule it was read from.",
+    q: "Currently which ports are covered?",
+    a: "Berthwise supports ports across India, and we continue to add more region by region.",
   },
   {
-    q: "Which ports are covered?",
-    a: "India’s major and private ports, starting with their latest published schedules.",
+    q: "What do I need to do to get an estimate?",
+    a: "Select a port and enter your vessel’s IMO number, or enter the vessel details manually. Add your port call details, including cargo type and quantity, expected stay and the services you need.",
   },
   {
-    q: "How current are the tariffs?",
-    a: "Schedules are re-read whenever a port publishes a revision, so an estimate uses the rates in force.",
-  },
-  {
-    q: "What do I need to get an estimate?",
-    a: "An IMO number, the port and how long you’ll be alongside. Berthwise fills in the vessel’s particulars, and you can change any of them.",
-  },
-  {
-    q: "Can I compare ports?",
-    a: "Yes. Ask for two or more ports and the same vessel is priced against each schedule, side by side.",
-  },
-  {
-    q: "Does an estimate include GST?",
-    a: "No. Figures are shown before GST, as the ports publish them.",
+    q: "Where do rates come from?",
+    a: "The standard tariffs are derived from the latest documented tariffs of the port. However, other miscellaneous service charges are averaged from the vendors providing service at the port.",
   },
 ];
 
