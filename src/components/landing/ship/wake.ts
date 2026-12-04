@@ -4,7 +4,7 @@
 // they excite the nearest lattice node, and every node eases toward its excitation, so dots swell
 // and fade in place instead of popping. Emission scales with speed, so the trail thins as she slows.
 
-import { type Projection, iso, num } from "./iso";
+import { type Projection, iso } from "./iso";
 
 const MAX = 480;
 /** Dot looks by strength: radius in css px and opacity, matching the ocean's dots. */
@@ -109,18 +109,17 @@ export class Wake {
     return this.count > 0 || this.nodes.size > 0;
   }
 
-  /** Path data per strength level. */
-  paths(P: Projection): string[] {
-    const out: string[][] = WAKE_LEVELS.map(() => []);
+  /** Dot centres in drawing units per strength level, as flat x, y pairs. */
+  dots(P: Projection): number[][] {
+    const out: number[][] = WAKE_LEVELS.map(() => []);
     const [sx, sy] = this.step;
     for (const node of this.nodes.values()) {
       if (node.v < 0.1) continue;
       const level = Math.min(WAKE_LEVELS.length - 1, Math.floor(((node.v - 0.1) / 0.55) * WAKE_LEVELS.length));
-      const y = node.j * sy;
-      const [px, py] = iso([node.i * sx, y, 0], P);
-      out[level]!.push(`M${num(px)} ${num(py)}h0`);
+      const [px, py] = iso([node.i * sx, node.j * sy, 0], P);
+      out[level]!.push(px, py);
     }
-    return out.map((l) => l.join(""));
+    return out;
   }
 }
 

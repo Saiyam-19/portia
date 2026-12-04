@@ -181,36 +181,3 @@ export class DepthSorter {
     return changed;
   }
 }
-
-/** Reorders `parent`'s children to `order`, moving only nodes outside the longest kept run. */
-export function applyOrder(parent: Element, els: Element[], order: Int32Array) {
-  const current = Array.from(parent.children);
-  const pos = new Map<Element, number>();
-  current.forEach((el, i) => pos.set(el, i));
-  const seq = Array.from(order, (i) => pos.get(els[i]!) ?? -1);
-  // Longest increasing subsequence of current positions: those nodes stay put.
-  const tails: number[] = [];
-  const prev = new Int32Array(seq.length).fill(-1);
-  const tailIdx: number[] = [];
-  for (let k = 0; k < seq.length; k++) {
-    const v = seq[k]!;
-    let lo = 0;
-    let hi = tails.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (tails[mid]! < v) lo = mid + 1;
-      else hi = mid;
-    }
-    tails[lo] = v;
-    tailIdx[lo] = k;
-    prev[k] = lo > 0 ? tailIdx[lo - 1]! : -1;
-  }
-  const keep = new Uint8Array(seq.length);
-  for (let k = tailIdx[tails.length - 1] ?? -1; k >= 0; k = prev[k]!) keep[k] = 1;
-  let after: Element | null = null;
-  for (let k = order.length - 1; k >= 0; k--) {
-    const el = els[order[k]!]!;
-    if (!keep[k]) parent.insertBefore(el, after);
-    after = el;
-  }
-}

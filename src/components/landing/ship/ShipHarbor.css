@@ -1,5 +1,5 @@
-/* ShipHarbor: four tones from charcoal #252820 on paper #f7f5ec, colour only on cargo.
-   Selectors inside the drawing are single classes so they also reach <use> clones. */
+/* ShipHarbor: four tones from charcoal #252820 on paper #f7f5ec, colour only on cargo (paint.ts).
+   The svg sets the drawing's box and carries the ships' click targets over the canvas. */
 
 .sh {
   --sh-ink: #252820;
@@ -13,34 +13,19 @@
   display: block;
   width: 100%;
   height: auto;
-  /* The quay, yard and piles run on past the box; the hero clips them. */
+  /* Ships sail in from past the box. */
   overflow: visible;
   transform: translateZ(0);
   pointer-events: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.sh-water,
-.sh-static {
+/* The drawing: placed and sized by the engine over what can be seen of it. */
+.sh-canvas {
   position: absolute;
-  pointer-events: none;
-  transform: translateZ(0);
-}
-.sh-water { inset: 0; z-index: 0; }
-/* An image of the stationary artwork, larger than the drawing: placed and sized inline. */
-.sh-static {
   z-index: 1;
   display: block;
-  max-width: none;
-  height: auto;
-}
-/* Seen from behind the quay the standing yard is nearest of all, so it rides over the drawing. */
-.sh-front { z-index: 3; }
-
-.sh-svg path,
-.sh-svg circle,
-.sh-water path {
-  vector-effect: non-scaling-stroke;
+  pointer-events: none;
 }
 
 .sh-sr {
@@ -52,8 +37,6 @@
   white-space: nowrap;
 }
 
-/* Materials, faces and lines: see paint.ts, shared with the static image. */
-
 /* ---------- the ship is the button */
 
 .sh-hit {
@@ -62,6 +45,7 @@
   pointer-events: all;
   cursor: pointer;
   outline: none;
+  vector-effect: non-scaling-stroke;
 }
 .sh-hit[aria-disabled="true"] { cursor: default; }
 .sh-hit:focus-visible {
