@@ -1,14 +1,14 @@
 // Runtime for the harbour: one rAF loop that advances the simulation (sim.ts), poses every part,
-// re-sorts the painter's order when anything moves, and writes attributes on existing nodes.
+// re-sorts the painter's order when anything moves, and paints the frame onto a canvas.
 // One engine per camera (scene.ts); in the hero, ships wait for a click.
 
-import { DepthSorter, applyOrder } from "./depth";
-import { type Point3, viewOf } from "./iso";
-import { BERTHS, CRANE, CRANES, HERO, HULL_BOX, PILE, SHIP, SHIPS, SHIP_BOXES, type Scene, VESSELS, type Vessel, halfWidth } from "./scene";
+import { DepthSorter } from "./depth";
+import { axisVector, viewOf } from "./iso";
+import { BERTHS, CRANE, CRANES, HERO, HULL_BOX, type Owner, PILE, SHIP, SHIP_BOXES, type Scene, VESSELS, type Vessel, halfWidth } from "./scene";
 import { type Phase, type Pose, Harbor } from "./sim";
 import { GRAB_HEAD, approachesFor, smoothstep } from "./timeline";
 import { COVER_ROLL } from "./vessels";
-import { PAINT_CSS } from "./paint";
+import { BEACON, INK, type Shape, compile, defsOf, paintOps } from "./paint";
 import { WAKE_LEVELS, Wake } from "./wake";
 
 const CL = SHIP.y + SHIP.beam / 2;
@@ -44,11 +44,8 @@ export interface EngineOptions {
 }
 
 /** Everything one camera needs: its initial markup and the live controller. */
-/** An svg as a data uri, escaping only what a url can't carry (its attributes move to single quotes). */
-const svgUri = (svg: string) => `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[\r\n%#()<>?[\\\]^`{|}]/g, encodeURIComponent)}`;
-
 export function createEngine(scene: Scene, { interactive }: EngineOptions) {
-  const { ITEMS, CRANE_ITEMS, HULL_ITEMS, ARM_ITEMS, PILE_XS, P, VIEW_W, VIEW_H, shift, hullHtml, armPart, ropesPath } = scene;
+  const { ITEMS, PILE_XS, P, VIEW_W, shift, hullHtml, armPart, ropesPath } = scene;
   /** A loading arm's part, cached by pose (reach and heave are both stepped). */
   const armCache = new Map<string, ReturnType<typeof armPart>>();
   const armOf = (arm: number, reach: number, heave: number) => {
@@ -168,77 +165,53 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
 
   // ---------------------------------------------------------------- initial markup (server and first client render)
 
+  /** The drawing itself is a canvas; the svg over it carries only the ships' click targets. */
   const MARKUP = (() => {
+    if (!interactive) return "";
     const harbor = newHarbor();
-    const offsets = new Float64Array(N * 3);
-    const sorter = makeSorter();
-    placeItems(harbor.pose, offsets, sorter.boxes);
-    measureAll(sorter);
-    sorter.solve();
-    const items = Array.from(sorter.order, (i) => {
-      const item = ITEMS[i]!;
-      const o = item.owner;
-      const html =
-        o.kind === "hull"
-          ? hullHtml(0, VESSELS[o.ship])
-          : o.kind === "ropes"
-            ? `<path class="sh-rope" d="${ropesPath(harbor.pose.cranes[o.crane]!.y, harbor.pose.cranes[o.crane]!.z, ropeHead(o.crane))}"/>`
-            : o.kind === "arm"
-              ? armOf(o.arm, 0, 0)[o.part].html
-              : item.html;
-      const off: Point3 = [offsets[i * 3]!, offsets[i * 3 + 1]!, offsets[i * 3 + 2]!];
-      return `<g data-i="${i}" transform="${shift(off)}">${html}</g>`;
-    }).join("");
-    const moors = BERTHS.map((berth, k) => `<g data-moor="${k}" transform="${shift([berth, 0, 0])}">${scene.MOORING_HTML}</g>`).join("");
-    const hits = interactive
-      ? harbor.pose.ships
-          .map((s, k) => `<path class="sh-hit" data-ship="${k}" role="button" tabindex="0" aria-label="${label(k, `on its way in. Activate to ${say(k).act}.`)}" d="${scene.SHIP_HITS[VESSELS[k]!]}" transform="${shift([BERTHS[k]! + s.dx, s.dy, 0])}"/>`)
-          .join("")
-      : "";
-    return (
-      `<style>${PAINT_CSS}</style>` +
-      scene.DEFS_HTML +
-      `<g class="sh-moors">${moors}</g>` +
-      `<g class="sh-items">${items}</g>` +
-      hits
-    );
+    return harbor.pose.ships
+      .map((s, k) => `<path class="sh-hit" data-ship="${k}" role="button" tabindex="0" aria-label="${label(k, `on its way in. Activate to ${say(k).act}.`)}" d="${scene.SHIP_HITS[VESSELS[k]!]}" transform="${shift([BERTHS[k]! + s.dx, s.dy, 0])}"/>`)
+      .join("");
   })();
 
-  /**
-   * The stationary artwork (piles, quay deck, standing yard) as one image. It never changes, but
-   * drawn inline its thousands of paths are re-layerized by the browser on every scrolling frame;
-   * an image is a single item. It carries its own copies of the parts it repeats and the drawing's
-   * paint, and its box runs a drawing's width past either side and a drawing's height below, where
-   * the quay and piles run on (the hero clips them). Seen from behind, the standing yard is the
-   * nearest thing in view, so it goes on a layer over the drawing instead.
-   */
-  const STATIC_BOX = [-VIEW_W, 0, 3 * VIEW_W, 2 * VIEW_H] as const;
-  const STATIC_SRC = scene.rear
-    ? ""
-    : svgUri(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${STATIC_BOX.join(" ")}">` +
-          `<style>${PAINT_CSS.replace(/\/\*[\s\S]*?\*\//g, "")} path { vector-effect: non-scaling-stroke; }</style>` +
-          `${scene.STATIC_DEFS_HTML}<g class="sh-piles">${scene.PILES_HTML}</g><g class="sh-base">${scene.BASE_HTML}${scene.YARD_HTML}</g></svg>`,
-      );
-  const FRONT_MARKUP = scene.rear ? scene.YARD_HTML : "";
-
-  /**
-   * The wake lives in its own svg under the drawing, composited apart: it changes every frame, and
-   * redrawing it inside the drawing would make the browser re-record every part of the harbour.
-   */
-  const WAKE_MARKUP = WAKE_LEVELS.map(([r, a]) => `<path class="sh-dot" stroke-opacity="${a}" style="stroke-width:${r * 2}px" d=""/>`).join("");
+  /** Screen units per world metre along each axis, for placing parts by their world offset. */
+  const AX = axisVector(P, [1, 0, 0]);
+  const AY = axisVector(P, [0, 1, 0]);
+  const AZ = axisVector(P, [0, 0, 1]);
 
   // ---------------------------------------------------------------- live controller
 
-  function createHarbor(svg: SVGSVGElement, waterSvg: SVGSVGElement, options: HarborOptions) {
-    const layer = svg.querySelector<SVGGElement>(".sh-items")!;
-    const els: SVGGElement[] = new Array(N);
-    for (const el of Array.from(layer.children) as SVGGElement[]) els[Number(el.dataset.i)] = el;
+  function createHarbor(svg: SVGSVGElement, canvas: HTMLCanvasElement, options: HarborOptions) {
+    const ctx = canvas.getContext("2d")!;
     const hits = Array.from(svg.querySelectorAll<SVGPathElement>(".sh-hit"));
-    const dots = Array.from(waterSvg.querySelectorAll<SVGPathElement>(".sh-dot"));
-    const moors = BERTHS.map((_, k) => Array.from(svg.querySelectorAll<SVGPathElement>(`[data-moor="${k}"] .sh-moor`)));
-    const beacons = CRANE_ITEMS.map((c) => els[c.beacon]!.querySelector<SVGCircleElement>(".sh-beacon"));
-    const ropes = CRANE_ITEMS.map((c) => els[c.ropes]!.firstElementChild as SVGPathElement);
+
+    // Every drawing compiled once; parts whose shape changes with the pose are cached per pose.
+    const defs = defsOf(scene.DEFS_HTML);
+    const shapes = new Map<string, Shape>();
+    const shapeOf = (html: string) => {
+      let shape = shapes.get(html);
+      if (!shape) shapes.set(html, (shape = compile(html, defs)));
+      return shape;
+    };
+    const posed = new Map<string, Shape>();
+    const posedOf = (key: string, html: () => string) => {
+      let shape = posed.get(key);
+      if (!shape) {
+        shape = compile(html(), defs);
+        if (posed.size >= 256) posed.delete(posed.keys().next().value!);
+        posed.set(key, shape);
+      }
+      return shape;
+    };
+    const fixedShape = ITEMS.map((it) => (it.owner.kind === "hull" || it.owner.kind === "arm" || it.owner.kind === "ropes" ? null : shapeOf(it.html)));
+    const GROUND = shapeOf(scene.PILES_HTML + scene.BASE_HTML + scene.YARD_HTML);
+    const MOORS = shapeOf(scene.MOORING_HTML).ops.map((op, j) => {
+      const d = scene.MOORING_HTML.split('d="')[j + 1]!;
+      const pts = d.slice(0, d.indexOf('"')).match(/-?[\d.]+/g)!.map(Number);
+      let length = 0;
+      for (let n = 2; n < pts.length; n += 2) length += Math.hypot(pts[n]! - pts[n - 2]!, pts[n + 1]! - pts[n - 1]!);
+      return { op, length };
+    });
 
     const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const harbor = newHarbor();
@@ -246,20 +219,12 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
     const { pose } = harbor;
 
     const sorter = makeSorter();
-    sorter.order = new Int32Array(Array.from(layer.children, (el) => Number((el as SVGGElement).dataset.i)));
     const offsets = new Float64Array(N * 3);
-    const transforms: string[] = Array.from(els, (el) => el.getAttribute("transform") ?? "");
-    const lastOffsets = new Float64Array(N * 3).fill(NaN);
     const lastBoxes = new Float64Array(N * 6).fill(NaN);
     const wake = new Wake();
-    const hullHeave = new Float64Array(SHIPS).fill(NaN);
-    const hullPaths = HULL_ITEMS.map((i) => Array.from(els[i]!.querySelectorAll<SVGPathElement>("path")));
-    const hullCache = new Map<string, string[]>();
-    const armKeys = ARM_ITEMS.map((arms) => arms.map(() => ""));
     const hitTransforms = hits.map(() => "");
-    const ropeD = CRANE_ITEMS.map(() => "");
-    const moorStyles = moors.map((lines) => lines.map(() => ""));
-    const beaconOpacity = beacons.map(() => "");
+    /** When each ship's mooring lines start drawing in (the moment it berths). */
+    const moorAt: number[] = [];
 
     let paused = options.paused;
     let visible = false;
@@ -350,22 +315,134 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
       }
     }
 
+    // ---------------------------------------------------------------- painting
+
+    /** Css px per drawing unit, device px per drawing unit, and the drawing's origin on the canvas. */
+    let unit = 1;
+    let scale = 1;
+    let originX = 0;
+    let originY = 0;
+    /**
+     * Parts that only ever translate are painted once into bitmaps at device resolution and
+     * stamped each frame: a few hundred image draws instead of thousands of paths. The stationary
+     * artwork under them all is one canvas-sized bitmap.
+     */
+    const sprites = new Map<Shape, { img: ImageBitmap; x: number; y: number } | null>();
+    let ground: ImageBitmap | null = null;
+
+    /** A shape painted into a bitmap whose top-left sits at device px (x, y) of the canvas. */
+    function bake(shape: Shape, x: number, y: number, w: number, h: number) {
+      const off = new OffscreenCanvas(w, h);
+      const g = off.getContext("2d")!;
+      g.lineCap = g.lineJoin = "round";
+      g.setTransform(scale, 0, 0, scale, originX - x, originY - y);
+      paintOps(g, shape.ops, unit);
+      return off.transferToImageBitmap();
+    }
+
+    /** Stamps a part moved by (dx, dy) device px, baking its bitmap the first time it is in view. */
+    function stamp(shape: Shape, dx: number, dy: number) {
+      let sprite = sprites.get(shape);
+      if (sprite === undefined) {
+        const [a, b, c, d] = shape.box;
+        const pad = 2 * (scale / unit);
+        const x0 = Math.floor(originX + a * scale - pad);
+        const y0 = Math.floor(originY + b * scale - pad);
+        const w = Math.ceil(originX + c * scale + pad) - x0;
+        const h = Math.ceil(originY + d * scale + pad) - y0;
+        if (x0 + dx > canvas.width || y0 + dy > canvas.height || x0 + w + dx < 0 || y0 + h + dy < 0) return;
+        sprite = shape.ops.length && w > 0 && h > 0 ? { img: bake(shape, x0, y0, w, h), x: x0 - originX, y: y0 - originY } : null;
+        sprites.set(shape, sprite);
+      }
+      if (sprite) ctx.drawImage(sprite.img, originX + sprite.x + dx, originY + sprite.y + dy);
+    }
+
+    const at = (dx: number, dy: number) => ctx.setTransform(scale, 0, 0, scale, originX + dx, originY + dy);
+
+    function draw() {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // The wake, on the water under everything.
+      at(0, 0);
+      ctx.fillStyle = INK;
+      wake.dots(P).forEach((pts, level) => {
+        if (!pts.length) return;
+        const [r, a] = WAKE_LEVELS[level]!;
+        const ru = r / unit;
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        for (let n = 0; n < pts.length; n += 2) {
+          ctx.moveTo(pts[n]! + ru, pts[n + 1]!);
+          ctx.arc(pts[n]!, pts[n + 1]!, ru, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (ground) ctx.drawImage(ground, 0, 0);
+
+      // Mooring lines run out from each berthed ship.
+      BERTHS.forEach((berth, k) => {
+        const berthed = harbor.phases[k] !== "approach" && harbor.phases[k] !== "waiting";
+        if (!berthed) return;
+        moorAt[k] ??= clock;
+        at(berth * AX[0] * scale, berth * AX[1] * scale);
+        MOORS.forEach(({ op, length }, j) => {
+          const m = harbor.reduced ? 1 : smoothstep(0, 1.2, clock - moorAt[k]! - j * 0.25);
+          if (m <= 0 || "fill" in op) return;
+          ctx.setLineDash([length, length]);
+          ctx.lineDashOffset = (1 - m) * length;
+          ctx.strokeStyle = op.stroke;
+          ctx.lineWidth = op.width / unit;
+          ctx.stroke(op.path);
+        });
+      });
+      ctx.setLineDash([]);
+
+      for (const i of sorter.order) {
+        const o = ITEMS[i]!.owner;
+        const p = i * 3;
+        const dx = (offsets[p]! * AX[0] + offsets[p + 1]! * AY[0] + offsets[p + 2]! * AZ[0]) * scale;
+        const dy = (offsets[p]! * AX[1] + offsets[p + 1]! * AY[1] + offsets[p + 2]! * AZ[1]) * scale;
+        if (o.kind === "hull" || o.kind === "arm" || o.kind === "ropes") {
+          at(dx, dy);
+          paintOps(ctx, posedShape(o), unit);
+          continue;
+        }
+        const shape = fixedShape[i]!;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        stamp(shape, dx, dy);
+        if (shape.beacons.length && o.kind === "crane") {
+          // A short warm flash every 2.4 s, cranes out of step.
+          const t = (clock + o.crane * 0.9) % 2.4;
+          ctx.globalAlpha = harbor.reduced ? 1 : 0.25 + 0.75 * Math.max(0, 1 - Math.abs(t - 0.2) / 0.2);
+          ctx.fillStyle = BEACON;
+          at(dx, dy);
+          for (const path of shape.beacons) ctx.fill(path);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    /** The current drawing of a part whose shape follows the pose. */
+    function posedShape(o: Extract<Owner, { kind: "hull" | "arm" | "ropes" }>) {
+      if (o.kind === "ropes") {
+        const c = pose.cranes[o.crane]!;
+        const d = ropesPath(c.y, c.z, ropeHead(o.crane));
+        return posedOf(d, () => `<path class="sh-rope" d="${d}"/>`).ops;
+      }
+      const s = pose.ships[o.ship]!;
+      if (o.kind === "hull") return posedOf(`hull:${o.ship}:${s.heave}`, () => hullHtml(s.heave, VESSELS[o.ship])).ops;
+      return posedOf(`arm:${o.arm}:${o.part}:${s.reach.toFixed(3)}:${s.heave.toFixed(2)}`, () => armOf(o.arm, s.reach, s.heave)[o.part].html).ops;
+    }
+
     function render() {
       placeItems(pose, offsets, sorter.boxes);
+      // Re-sort when a part moves, ignoring the ships' swell (a few cm never changes the order).
       let moved = false;
       for (let i = 0; i < N; i++) {
-        const p = i * 3;
-        if (offsets[p] !== lastOffsets[p] || offsets[p + 1] !== lastOffsets[p + 1] || offsets[p + 2] !== lastOffsets[p + 2]) {
-          const t = shift([offsets[p]!, offsets[p + 1]!, offsets[p + 2]!]);
-          if (t !== transforms[i]) {
-            transforms[i] = t;
-            els[i]!.setAttribute("transform", t);
-          }
-          lastOffsets[p] = offsets[p]!;
-          lastOffsets[p + 1] = offsets[p + 1]!;
-          lastOffsets[p + 2] = offsets[p + 2]!;
-        }
-        // Re-sort when a part moves, ignoring the ships' swell (a few cm never changes the order).
         const k = i * 6;
         const kind = ITEMS[i]!.owner.kind;
         const dz = kind === "ship" || kind === "hull" || kind === "cover" ? 0 : 1;
@@ -376,68 +453,10 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
           lastBoxes[k + 4] = sorter.boxes[k + 4]!;
         }
       }
-      pose.ships.forEach((ship, k) => {
-        if (ship.heave === hullHeave[k]) return;
-        hullHeave[k] = ship.heave;
-        const key = `${VESSELS[k]}:${ship.heave}`;
-        let paths = hullCache.get(key);
-        if (!paths) {
-          paths = Array.from(hullHtml(ship.heave, VESSELS[k]).matchAll(/\sd="([^"]*)"/g), (m) => m[1]!);
-          if (hullCache.size >= 128) hullCache.delete(hullCache.keys().next().value!);
-          hullCache.set(key, paths);
-        }
-        hullPaths[k]!.forEach((path, i) => {
-          if (path.getAttribute("d") !== paths[i]) path.setAttribute("d", paths[i]!);
-        });
-      });
-      ARM_ITEMS.forEach((arms, k) => {
-        const s = pose.ships[k]!;
-        arms.forEach((i, j) => {
-          const key = `${s.reach.toFixed(3)}:${s.heave.toFixed(2)}`;
-          if (key === armKeys[k]![j]) return;
-          armKeys[k]![j] = key;
-          const o = ITEMS[i]!.owner;
-          if (o.kind !== "arm") return;
-          els[i]!.innerHTML = armOf(o.arm, s.reach, s.heave)[o.part].html;
-        });
-      });
-      pose.cranes.forEach((c, k) => {
-        const d = ropesPath(c.y, c.z, ropeHead(k));
-        if (d !== ropeD[k]) {
-          ropeD[k] = d;
-          ropes[k]!.setAttribute("d", d);
-        }
-      });
       if (moved) {
         measureAll(sorter);
-        if (sorter.solve()) applyOrder(layer, els, sorter.order);
+        sorter.solve();
       }
-      const levels = wake.paths(P);
-      dots.forEach((el, k) => {
-        if (el.getAttribute("d") !== levels[k]) el.setAttribute("d", levels[k]!);
-      });
-      moors.forEach((lines, k) => {
-        const berthed = harbor.phases[k] !== "approach" && harbor.phases[k] !== "waiting";
-        if (berthed) moorAt[k] ??= clock;
-        lines.forEach((el, j) => {
-          const m = !berthed ? 0 : harbor.reduced ? 1 : smoothstep(0, 1.2, clock - moorAt[k]! - j * 0.25);
-          const dash = (1 - m).toFixed(3), opacity = m > 0 ? "1" : "0";
-          const style = `${dash}:${opacity}`;
-          if (style !== moorStyles[k]![j]) {
-            moorStyles[k]![j] = style;
-            el.style.strokeDashoffset = dash;
-            el.style.opacity = opacity;
-          }
-        });
-      });
-      beacons.forEach((el, k) => {
-        if (!el) return;
-        // A short warm flash every 2.4 s, cranes out of step.
-        const p = (clock + k * 0.9) % 2.4;
-        const o = harbor.reduced ? 1 : 0.25 + 0.75 * Math.max(0, 1 - Math.abs(p - 0.2) / 0.2);
-        const opacity = o.toFixed(2);
-        if (opacity !== beaconOpacity[k]) { beaconOpacity[k] = opacity; el.style.opacity = opacity; }
-      });
       hits.forEach((hit, k) => {
         const s = pose.ships[k]!;
         const ht = shift([BERTHS[k]! + s.dx, s.dy, s.heave]);
@@ -446,9 +465,8 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
           hit.setAttribute("transform", ht);
         }
       });
+      draw();
     }
-    /** When each ship's mooring lines start drawing in (the moment it berths). */
-    const moorAt: number[] = [];
 
     const running = () => visible && !paused && !document.hidden && !harbor.reduced && harbor.started;
 
@@ -516,17 +534,48 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
     }
     document.addEventListener("visibilitychange", onVisibility);
     reducedQuery.addEventListener("change", onReduced);
+
+    /**
+     * The canvas covers only what can be seen of the drawing, the box of the nearest ancestor that
+     * clips it (the hero's figure), at the display's resolution.
+     */
+    const clip = (() => {
+      for (let el = canvas.parentElement?.parentElement; el; el = el.parentElement) if (getComputedStyle(el).overflow !== "visible") return el;
+      return svg;
+    })();
     // Match the ocean's 15 css px dot pitch along the harbour's projected world axes.
     const sinA = Math.sin((P.azimuth * Math.PI) / 180);
     const cosA = Math.cos((P.azimuth * Math.PI) / 180);
     const sinE = Math.sin((P.elevation * Math.PI) / 180);
-    const fitLattice = () => {
-      const pxPerUnit = svg.getBoundingClientRect().width / VIEW_W || 1;
-      wake.setStep(15 / (pxPerUnit * P.scale * Math.hypot(sinA, cosA * sinE)), 15 / (pxPerUnit * P.scale * Math.hypot(cosA, sinA * sinE)));
-    };
-    fitLattice();
-    const resize = new ResizeObserver(fitLattice);
+    function fit() {
+      const box = svg.getBoundingClientRect();
+      const view = clip.getBoundingClientRect();
+      if (!box.width || !view.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      unit = box.width / VIEW_W;
+      scale = unit * dpr;
+      // The canvas sits exactly on the clipping box (on the page's pixel grid); the drawing's
+      // origin within it carries any fraction.
+      const left = view.left - box.left;
+      const top = view.top - box.top;
+      const w = Math.round(view.width * dpr);
+      const h = Math.round(view.height * dpr);
+      Object.assign(canvas.style, { left: `${left}px`, top: `${top}px`, width: `${w / dpr}px`, height: `${h / dpr}px` });
+      canvas.width = w;
+      canvas.height = h;
+      ctx.lineCap = ctx.lineJoin = "round";
+      originX = -left * dpr;
+      originY = -top * dpr;
+      for (const sprite of sprites.values()) sprite?.img.close();
+      sprites.clear();
+      ground?.close();
+      ground = bake(GROUND, 0, 0, w, h);
+      wake.setStep(15 / (unit * P.scale * Math.hypot(sinA, cosA * sinE)), 15 / (unit * P.scale * Math.hypot(cosA, sinA * sinE)));
+      draw();
+    }
+    const resize = new ResizeObserver(fit);
     resize.observe(svg);
+    resize.observe(clip);
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[entries.length - 1]!.isIntersecting;
@@ -538,6 +587,7 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
 
     svg.dataset.phase = "waiting";
     if (options.start) harbor.start();
+    fit();
     still();
 
     return {
@@ -562,11 +612,13 @@ export function createEngine(scene: Scene, { interactive }: EngineOptions) {
         }
         document.removeEventListener("visibilitychange", onVisibility);
         reducedQuery.removeEventListener("change", onReduced);
+        for (const sprite of sprites.values()) sprite?.img.close();
+        ground?.close();
       },
     };
   }
 
-  return { MARKUP, STATIC_SRC, STATIC_BOX, FRONT_MARKUP, WAKE_MARKUP, createHarbor, internals };
+  return { MARKUP, createHarbor, internals };
 }
 
 export interface HarborOptions {
@@ -580,4 +632,4 @@ export type Engine = ReturnType<typeof createEngine>;
 export const HERO_ENGINE = createEngine(HERO, { interactive: true });
 
 /** The hero's engine under its original names (the depth proof and ShipHarbor use these). */
-export const { MARKUP, STATIC_SRC, STATIC_BOX, WAKE_MARKUP, createHarbor, internals } = HERO_ENGINE;
+export const { MARKUP, createHarbor, internals } = HERO_ENGINE;
