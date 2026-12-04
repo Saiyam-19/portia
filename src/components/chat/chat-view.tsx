@@ -17,23 +17,24 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
 import { AttachmentChips } from '@/components/artifacts/attachments'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
+import { PromptRail, type RailItem } from './prompt-rail'
+import { flatten } from './work-log'
 
 export type FormField = { name: string; label: string; type: 'text' | 'number' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; required?: boolean }
 export type FormCard = { toolCallId: string; title: string; description?: string; fields: FormField[]; response: { content: string; cancelled: boolean } | null }
-export type Segment = { kind: 'text'; content: string } | { kind: 'tool'; id: string; tool: string; label: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard }
-type ChatItem = { id: string; role: 'user' | 'assistant'; segments: Segment[]; streaming?: boolean; interrupted?: boolean; attachments?: ArtifactRef[] }
-type StoredSegment = { type: 'text'; text: string } | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error' } | { type: 'form'; form: Omit<FormCard, 'response'> }
+export type Segment = { kind: 'text'; content: string } | { kind: 'reasoning'; content: string } | { kind: 'tool'; id: string; tool: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard }
+type ChatItem = { id: string; role: 'user' | 'assistant'; segments: Segment[]; streaming?: boolean; interrupted?: 'cancelled' | 'error'; startedAt?: number; endedAt?: number; attachments?: ArtifactRef[] }
+type StoredSegment = { type: 'text'; text: string } | { type: 'reasoning'; text: string } | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error' } | { type: 'form'; form: Omit<FormCard, 'response'> }
 type FormResponse = { toolCallId: string; title: string; values: Record<string, string>; note?: string; cancelled: boolean }
 type EndStatus = Extract<PublicEvent, { type: 'end' }>['status']
 /** The turn this tab is streaming. It stands in for the stored turn until the stored copy has caught up. */
-type Live = { requestId: string; prompt: string; showPrompt: boolean; segments: Segment[]; ended: boolean; status?: EndStatus; error?: string; attachments?: ArtifactRef[] }
+type Live = { requestId: string; prompt: string; showPrompt: boolean; segments: Segment[]; ended: boolean; startedAt: number; endedAt?: number; status?: EndStatus; error?: string; attachments?: ArtifactRef[] }
 
 const FORM_TOOL = 'ask_user_input'
-const TOOL_LABELS: Record<string, string> = { bash: 'Working in the workspace', calculate_charge_batch: 'Calculating charges', search_vessels: 'Searching vessels', get_vessel: 'Checking vessel details' }
-const toolSegment = (id: string, name: string, status: 'running' | 'done' | 'error'): Segment => ({ kind: 'tool', id, tool: name, label: TOOL_LABELS[name] ?? 'Working', status })
+const toolSegment = (id: string, name: string, status: 'running' | 'done' | 'error'): Segment => ({ kind: 'tool', id, tool: name, status })
 
 function fromStored(segment: StoredSegment): Segment | null {
-  if (segment.type === 'text') return { kind: 'text', content: segment.text }
+  if (segment.type === 'text' || segment.type === 'reasoning') return { kind: segment.type, content: segment.text }
   if (segment.type === 'tool') return segment.name === FORM_TOOL ? null : toolSegment(segment.id, segment.name, segment.status)
   return { kind: 'card', formCard: { ...segment.form, response: null } }
 }
@@ -41,10 +42,11 @@ function fromStored(segment: StoredSegment): Segment | null {
 function applyEvent(live: Live, event: PublicEvent): Live {
   const segments = [...live.segments]
   switch (event.type) {
-    case 'text': {
+    case 'text':
+    case 'reasoning': {
       const last = segments.at(-1)
-      if (last?.kind === 'text') segments[segments.length - 1] = { kind: 'text', content: last.content + event.delta }
-      else segments.push({ kind: 'text', content: event.delta })
+      if (last?.kind === event.type) segments[segments.length - 1] = { kind: event.type, content: last.content + event.delta }
+      else segments.push({ kind: event.type, content: event.delta })
       return { ...live, segments }
     }
     case 'tool': {
@@ -57,11 +59,13 @@ function applyEvent(live: Live, event: PublicEvent): Live {
     case 'form':
       return { ...live, segments: [...segments, { kind: 'card', formCard: { ...event.form, response: null } }] }
     case 'end':
-      return { ...live, ended: true, status: event.status, error: event.error }
+      return { ...live, ended: true, endedAt: Date.now(), status: event.status, error: event.error }
     default:
       return live
   }
 }
+
+const interruption = (status?: string) => status === 'cancelled' || status === 'error' ? status : undefined
 
 function responseText(form: Omit<FormCard, 'response'>, response: FormResponse) {
   const lines = form.fields.filter(field => response.values[field.name]).map(field => `${field.label}: ${response.values[field.name]}${field.unit ? ` ${field.unit}` : ''}`)
@@ -84,7 +88,11 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showScrollDown, setShowScrollDown] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const followRef = useRef(true)
+  const userScrollAt = useRef(-Infinity)
+  const markUserScroll = () => { userScrollAt.current = performance.now() }
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const initialSent = useRef(false)
   const sending = useRef(false)
@@ -105,13 +113,13 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const running = conversation?.state === 'running' || Boolean(live && !live.ended)
 
   /** Streams a turn's events into `live` until the server closes the stream. */
-  const follow = useCallback(async (response: Response, base: Omit<Live, 'requestId' | 'segments' | 'ended'>) => {
+  const follow = useCallback(async (response: Response, base: Omit<Live, 'requestId' | 'segments' | 'ended' | 'startedAt'>) => {
     const controller = new AbortController()
     streamAbort.current?.abort()
     streamAbort.current = controller
     let current: Live | null = null
     await readEvents(response, event => {
-      if (event.type === 'start') current = { ...base, requestId: event.requestId, segments: [], ended: false }
+      if (event.type === 'start') current = { ...base, requestId: event.requestId, segments: [], ended: false, startedAt: Date.now() }
       else if (current) current = applyEvent(current, event)
       if (current) setLive(current)
     }, controller.signal)
@@ -142,7 +150,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     reconnects.current = 0
     setLocalError(''); followRef.current = true
     const requestId = options.requestId ?? crypto.randomUUID()
-    setLive({ requestId, prompt, showPrompt: options.showPrompt, segments: [], ended: false, attachments: options.attachments })
+    setLive({ requestId, prompt, showPrompt: options.showPrompt, segments: [], ended: false, startedAt: Date.now(), attachments: options.attachments })
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -195,7 +203,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
       const response = await fetch('/api/chat/cancel', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ conversationId: conversation.id }) })
       if (!response.ok) throw new Error('Stop failed')
       streamAbort.current?.abort()
-      setLive(current => current && { ...current, ended: true, status: 'cancelled' })
+      setLive(current => current && { ...current, ended: true, endedAt: Date.now(), status: 'cancelled' })
     } catch { setLocalError('Couldn’t stop the response. Please try again.') }
   }
 
@@ -220,18 +228,33 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   for (const turn of turns) {
     const isLive = live?.requestId === turn.requestId
     const formOnly = turn.formResponse && turn.prompt === `${turn.formResponse.cancelled ? 'Dismissed' : 'Submitted'}: ${turn.formResponse.title}`
-    if (!formOnly) items.push({ id: `prompt:${turn.id}`, role: 'user', segments: [{ kind: 'text', content: turn.prompt }], attachments: turn.attachments })
+    // Keyed by request, so a streamed turn keeps its rows when the stored copy takes over.
+    if (!formOnly) items.push({ id: `prompt:${turn.requestId}`, role: 'user', segments: [{ kind: 'text', content: turn.prompt }], attachments: turn.attachments , startedAt: turn.startedAt })
     const segments = isLive && live ? live.segments : turn.segments.map(segment => fromStored(segment as StoredSegment)).filter((segment): segment is Segment => segment !== null)
     const status = isLive && live?.status ? live.status : turn.status
-    items.push({ id: `turn:${turn.id}`, role: 'assistant', segments: withResponses(segments), streaming: isLive ? !live?.ended : turn.status === 'running', interrupted: status === 'cancelled' || status === 'error' })
+    const endedAt = isLive ? live?.endedAt : turn.status === 'running' ? undefined : turn.updatedAt
+    items.push({ id: `turn:${turn.requestId}`, role: 'assistant', segments: withResponses(segments), streaming: isLive ? !live?.ended : turn.status === 'running', interrupted: interruption(status), startedAt: turn.startedAt, endedAt })
   }
   if (live && !stored) {
-    if (live.showPrompt && live.prompt) items.push({ id: `prompt:${live.requestId}`, role: 'user', segments: [{ kind: 'text', content: live.prompt }], attachments: live.attachments })
-    items.push({ id: `turn:${live.requestId}`, role: 'assistant', segments: withResponses(live.segments), streaming: !live.ended, interrupted: live.status === 'cancelled' || live.status === 'error' })
+    if (live.showPrompt && live.prompt) items.push({ id: `prompt:${live.requestId}`, role: 'user', segments: [{ kind: 'text', content: live.prompt }], attachments: live.attachments , startedAt: live.startedAt })
+    items.push({ id: `turn:${live.requestId}`, role: 'assistant', segments: withResponses(live.segments), streaming: !live.ended, interrupted: interruption(live.status), startedAt: live.startedAt, endedAt: live.endedAt })
   }
 
-  const itemSignature = JSON.stringify(items)
-  useEffect(() => { if (followRef.current) bottomRef.current?.scrollIntoView({ block: 'end' }) }, [itemSignature])
+  const railItems: RailItem[] = items.flatMap((item, index) => {
+    if (item.role !== 'user') return []
+    const answer = items[index + 1]?.role === 'assistant' ? items[index + 1]!.segments.findLast(segment => segment.kind === 'text') : undefined
+    return [{ id: item.id, text: flatten(item.segments[0]?.kind === 'text' ? item.segments[0].content : '') || 'User message', reply: answer?.kind === 'text' ? flatten(answer.content).slice(0, 400) : '' }]
+  })
+
+  // Stick to the bottom whenever the transcript changes size (streamed text, folds animating shut,
+  // the copy footer appearing), not only when the items change.
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content) return
+    const observer = new ResizeObserver(() => { if (followRef.current) bottomRef.current?.scrollIntoView({ block: 'end' }) })
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [ready])
   const scrollToBottom = () => { followRef.current = true; bottomRef.current?.scrollIntoView({ block: 'end' }); setShowScrollDown(false) }
   const lastTurn = turns.at(-1)
   const turnError = live?.ended && live.status === 'error' ? live.error : !running && lastTurn?.status === 'error' ? lastTurn.error : null
@@ -239,20 +262,29 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const awaitingForm = Boolean(conversation?.pendingForm) && !running
   return (
     <div className="relative flex h-full flex-col">
-      <WorkspaceHeader title={conversation?.title ?? 'Conversation'} conversation actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" /></Button>} />
-      {conversation === null ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground"><p>Conversation not found or unavailable to this account.</p><Button onClick={() => router.replace('/dashboard')}>New conversation</Button></div> : !ready ? <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading conversation…</div> : <>
-        <ScrollArea className="flex-1" viewportClassName="overscroll-contain" onScroll={event => { const e = event.currentTarget; followRef.current = e.scrollHeight - e.scrollTop - e.clientHeight < 100; setShowScrollDown(!followRef.current) }}>
-          <div className="mx-auto w-full max-w-[740px] space-y-7 px-5 pt-4 pb-10">
-            {history.status === 'CanLoadMore' && <Button variant="ghost" onClick={() => { followRef.current = false; history.loadMore(20) }}>Load earlier messages</Button>}
+      <WorkspaceHeader title={conversation?.title ?? 'Conversation'} conversation actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" /></Button>} />
+      {conversation === null ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground"><p>Conversation not found or unavailable to this account.</p><Button size="sm" onClick={() => router.replace('/dashboard')}>New conversation</Button></div> : !ready ? <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading conversation…</div> : <>
+        {/* Only the reader's own scrolling stops the follow; the browser also scrolls when content above shrinks. */}
+        <div className="relative flex min-h-0 flex-1 flex-col" onWheel={markUserScroll} onTouchMove={markUserScroll} onKeyDown={markUserScroll} onPointerDown={markUserScroll}>
+        <ScrollArea className="flex-1" viewportClassName="overscroll-contain" viewportRef={viewportRef} onScroll={event => {
+          const e = event.currentTarget
+          if (e.scrollHeight - e.scrollTop - e.clientHeight < 100) followRef.current = true
+          else if (performance.now() - userScrollAt.current < 1000) followRef.current = false
+          setShowScrollDown(!followRef.current)
+        }}>
+          <div ref={contentRef} data-timeline-root className="mx-auto w-full max-w-[740px] space-y-3 px-5 pt-4 pb-10">
+            {history.status === 'CanLoadMore' && <Button variant="ghost" size="sm" onClick={() => { followRef.current = false; history.loadMore(20) }}>Load earlier messages</Button>}
             {history.status === 'LoadingMore' && <p role="status" className="text-xs text-muted-foreground">Loading earlier messages…</p>}
             {items.length === 0 && <p className="py-20 text-center text-sm text-muted-foreground">Start with a port, a vessel, or a question.</p>}
-            {items.map(item => <div key={item.id}>{!!item.attachments?.length && <div className="mb-2 flex justify-end"><AttachmentChips files={item.attachments} /></div>}<Message role={item.role} segments={item.segments} streaming={item.streaming} interrupted={item.interrupted} formDisabled={running} onFormSubmit={(id, values, note) => answerForm(id, values, note, false)} onFormCancel={(id, note) => answerForm(id, {}, note, true)} /></div>)}
+            {items.map(item => <div key={item.id}>{!!item.attachments?.length && <div className="mb-2 flex justify-end"><AttachmentChips files={item.attachments} /></div>}<Message id={item.id} role={item.role} segments={item.segments} streaming={item.streaming} interrupted={item.interrupted} startedAt={item.startedAt} endedAt={item.endedAt} formDisabled={running} onFormSubmit={(id, values, note) => answerForm(id, values, note, false)} onFormCancel={(id, note) => answerForm(id, {}, note, true)} /></div>)}
             {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
             <div ref={bottomRef} />
           </div>
         </ScrollArea>
+        <PromptRail viewport={viewportRef} items={railItems} onNavigate={() => { followRef.current = false }} />
+        </div>
         <div className="relative shrink-0 px-5 pb-4">
-          {showScrollDown && <Button variant="outline" size="icon-lg" className="absolute -top-12 left-1/2 -translate-x-1/2 rounded-full bg-background" aria-label="Scroll to latest message" onClick={scrollToBottom}><ArrowDown aria-hidden="true" /></Button>}
+          {showScrollDown && <Button variant="outline" size="icon-sm" className="absolute -top-10 left-1/2 -translate-x-1/2 rounded-full bg-background" aria-label="Scroll to latest message" onClick={scrollToBottom}><ArrowDown aria-hidden="true" /></Button>}
           <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-10 bg-gradient-to-b from-transparent to-page" /><div className="relative mx-auto w-full max-w-[700px]">
             {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.</div>}
             <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />

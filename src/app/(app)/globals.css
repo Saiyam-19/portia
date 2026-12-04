@@ -322,52 +322,173 @@ button:hover .animated-underline::after {
   transform: scaleX(1);
 }
 
-/* ── streaming caret ──────────────────────────────────── */
+/* ── chat markdown: T3 Code's typography on our tokens ──────────────── */
 
-.stream-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-left: 2px;
-  border-radius: 1px;
-  background: var(--ink);
-  vertical-align: text-bottom;
-  translate: 0 -1px;
+.chat-markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.625;
 }
 
-/* markdown list markers */
-.md ul > li::before {
-  position: absolute;
-  top: 0.72em;
-  left: 6px;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--ink-3);
-  content: "";
+.chat-markdown-sm {
+  color: var(--ink-2);
+  font-size: 13px;
 }
 
-.md ol {
-  counter-reset: item;
+.chat-markdown > :first-child {
+  margin-top: 0;
 }
 
-.md ol > li {
-  counter-increment: item;
+.chat-markdown > :last-child {
+  margin-bottom: 0;
 }
 
-.md ol > li::before {
-  position: absolute;
-  left: 0;
+.chat-markdown :is(p, ul, ol, blockquote, .md-codeblock, .md-table) {
+  margin: 0.65rem 0;
+}
+
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.chat-markdown h1 { font-size: 1.25rem; }
+.chat-markdown h2 { font-size: 1.125rem; }
+.chat-markdown h3 { font-size: 1rem; }
+.chat-markdown :is(h4, h5, h6) { font-size: 0.875rem; }
+.chat-markdown h6 { color: var(--ink-3); }
+
+.chat-markdown ul {
+  padding-inline-start: 1.25rem;
+  list-style-type: disc;
+}
+
+.chat-markdown ol {
+  padding-inline-start: 1.25rem;
+  list-style-type: decimal;
+}
+
+.chat-markdown li::marker {
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-markdown ul ul { list-style-type: circle; }
+.chat-markdown ul ul ul { list-style-type: square; }
+.chat-markdown ol ol { list-style-type: lower-alpha; }
+.chat-markdown ol ol ol { list-style-type: lower-roman; }
+.chat-markdown li + li { margin-top: 0.25rem; }
+.chat-markdown li > :is(ul, ol) { margin: 0.25rem 0; }
+.chat-markdown li.task-list-item { list-style-type: none; }
+
+.chat-markdown li.task-list-item input[type="checkbox"] {
+  margin: 0 0.35em 0.15em -1.25rem;
+  vertical-align: middle;
+}
+
+.chat-markdown strong { font-weight: 650; }
+
+.chat-markdown a {
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.chat-markdown a:hover,
+.chat-markdown a:focus-visible {
+  background-image: radial-gradient(circle, currentcolor 0.75px, transparent 1px);
+  background-position: left bottom;
+  background-repeat: repeat-x;
+  background-size: 4px 2px;
+}
+
+.md-link-icon {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-inline: 0.1em 0.25em;
+  vertical-align: -0.125em;
+  opacity: 0.75;
+}
+
+.chat-markdown blockquote {
+  padding-inline-start: 0.8rem;
+  border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
+  color: var(--ink-2);
+}
+
+.chat-markdown hr {
+  margin: 1rem 0;
+  border-color: var(--line-strong);
+}
+
+.chat-markdown :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: inherit;
-  content: counter(item) ".";
+  font-size: 0.85em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.md-codeblock[data-wrap] pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-table :is(th, td) {
+  max-width: 24rem;
+  padding: 0.45rem 0.75rem;
+  overflow-wrap: break-word;
+  text-align: start;
+  text-wrap: pretty;
+  vertical-align: top;
+}
+
+.md-table :is(th, td):first-child { padding-inline-start: 0; }
+.md-table :is(th, td):last-child { padding-inline-end: 0; }
+
+.md-table thead th {
+  padding-block: 0.55rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line-strong) 80%, transparent);
+  font-weight: 600;
+}
+
+.md-table tbody td {
+  border-bottom: 1px solid var(--line);
+}
+
+/* while streaming, each new top-level block resolves in once (Beautiful UI's blur-in) */
+@media (prefers-reduced-motion: no-preference) {
+  .chat-markdown[data-streaming] > * {
+    transition: opacity 600ms ease-out, filter 420ms cubic-bezier(0.23, 1, 0.32, 1), translate 420ms cubic-bezier(0.23, 1, 0.32, 1);
+
+    @starting-style {
+      opacity: 0;
+      filter: blur(3px);
+      translate: 0 3px;
+    }
+  }
 }
 
 /* caret rides the end of whatever block is streaming */
-.md-streaming > :last-child:is(p, h3)::after,
-.md-streaming > :last-child:is(ul, ol) > li:last-child::after {
+.chat-markdown[data-streaming] > :last-child:is(p, h1, h2, h3, h4, h5, h6)::after,
+.chat-markdown[data-streaming] > :last-child:is(ul, ol) > li:last-child::after {
   display: inline-block;
   width: 2px;
   height: 1.05em;
@@ -379,21 +500,63 @@ button:hover .animated-underline::after {
   content: "";
 }
 
-/* new markdown blocks resolve out of blur as the stream reaches them */
-.stream-block {
-  animation: stream-in 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+/* ── work log ─────────────────────────────────────────── */
+
+/* Beautiful UI's shimmer: a bright band sweeps a muted label */
+.shimmer-label {
+  background-image: linear-gradient(90deg, var(--ink-3) 35%, var(--ink) 50%, var(--ink-3) 65%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer-text 1.6s linear infinite;
 }
 
-@keyframes stream-in {
-  from {
-    opacity: 0;
-    filter: blur(3px);
-    transform: translateY(3px);
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-label {
+    background: none;
+    color: inherit;
+    animation: none;
   }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
+}
+
+/* disclosure bodies grow open on grid rows */
+.reveal {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 400ms cubic-bezier(0.23, 1, 0.32, 1), opacity 300ms ease-out;
+}
+
+.reveal[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.work-group,
+.work-step {
+  animation: fade-up 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .work-group,
+  .work-step {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ── prompt rail ──────────────────────────────────────── */
+
+.glass-card {
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  box-shadow: var(--sh-lg);
+  backdrop-filter: blur(12px) saturate(1.14);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-card {
+    background: var(--surface);
   }
 }
 

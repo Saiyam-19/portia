@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type ComponentProps } from 'react'
+import { useEffect, useRef, type ComponentProps, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
 
 const MIN = 28 // px, shortest the thumb gets on long content
@@ -11,8 +11,9 @@ const IDLE = 900 // ms after the last scroll before it fades
  * reflows when it appears. `className` lays out the frame; `viewportClassName` and the rest of
  * the props (onScroll, drag handlers…) go to the element that actually scrolls.
  */
-export function ScrollArea({ className, viewportClassName, children, ...props }: Omit<ComponentProps<'div'>, 'ref'> & { viewportClassName?: string }) {
-  const viewport = useRef<HTMLDivElement>(null)
+export function ScrollArea({ className, viewportClassName, viewportRef, children, ...props }: Omit<ComponentProps<'div'>, 'ref'> & { viewportClassName?: string; viewportRef?: RefObject<HTMLDivElement | null> }) {
+  const ownViewport = useRef<HTMLDivElement>(null)
+  const viewport = viewportRef ?? ownViewport
   const thumb = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export function ScrollArea({ className, viewportClassName, children, ...props }:
       mo.disconnect()
       view.removeEventListener('scroll', onScroll)
     }
-  }, [])
+  }, [viewport])
 
   return (
     <div className={cn('relative flex min-h-0 flex-col', className)}>
