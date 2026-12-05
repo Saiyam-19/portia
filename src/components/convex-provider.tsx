@@ -2,6 +2,7 @@
 
 import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexReactClient } from "convex/react";
+import { ConvexQueryCacheProvider } from "convex-helpers/react/cache/provider";
 import { type ComponentProps, useMemo } from "react";
 import { authClient } from "@/lib/auth/client";
 
@@ -12,5 +13,8 @@ export function ConvexClientProvider({ children, initialToken }: { children: Rea
     return new ConvexReactClient(url, { initialAuthTokenReuse: true });
   }, []);
   const providerAuthClient = authClient as unknown as ComponentProps<typeof ConvexBetterAuthProvider>["authClient"];
-  return <ConvexBetterAuthProvider client={client} authClient={providerAuthClient} initialToken={initialToken}>{children}</ConvexBetterAuthProvider>;
+  return <ConvexBetterAuthProvider client={client} authClient={providerAuthClient} initialToken={initialToken}>
+    {/* Keeps query subscriptions alive for a few minutes after a component unmounts, so reopening a view shows its data at once. */}
+    <ConvexQueryCacheProvider>{children}</ConvexQueryCacheProvider>
+  </ConvexBetterAuthProvider>;
 }
