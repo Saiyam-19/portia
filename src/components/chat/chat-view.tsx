@@ -15,6 +15,7 @@ import WorkspaceHeader from '@/components/dashboard/workspace-header'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
+import { TURN } from '@/lib/prompts'
 import { AttachmentChips } from '@/components/artifacts/attachments'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import { PromptRail, type RailItem } from './prompt-rail'
@@ -179,7 +180,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     if ((!message && !selected.length) || running) return
     setInput('')
     setAttachments([])
-    await submit({ ...(message ? { message } : {}), ...(selected.length ? { attachmentIds: selected.map(file => file.id) } : {}) }, message || 'Please review the attached files.', { showPrompt: true, requestId, restore: text, attachments: selected })
+    await submit({ ...(message ? { message } : {}), ...(selected.length ? { attachmentIds: selected.map(file => file.id) } : {}) }, message || TURN.attachmentsOnly, { showPrompt: true, requestId, restore: text, attachments: selected })
   }, [running, submit, attachments])
 
   useEffect(() => {

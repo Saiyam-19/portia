@@ -8,6 +8,7 @@ import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, 
 import { vArtifactRef, vFilesContext } from './validators';
 import { artifactRef, ownedArtifact } from './lib/artifacts';
 import { MAX_CONVERSATION_FILES, MAX_TURN_ATTACHMENTS } from '../src/lib/artifacts/shared';
+import { TURN } from '../src/lib/prompts';
 
 const MAX_MESSAGE_CHARS = 4_000;
 const MAX_VALUE_CHARS = 2_000;
@@ -231,7 +232,7 @@ export const claimTurn = mutation({
     const changed = ready.filter(file => full || !seen.some(old => old.id === file.id && old.revision === file.revision && old.name === file.name));
     const removed = seen.filter(old => !ready.some(file => file.id === old.id)).map(file => file.id);
     const filesContext = changed.length || removed.length ? { files: changed, removed } : null;
-    const message = args.message?.trim() || (attachments.length ? 'Please review the attached files.' : undefined);
+    const message = args.message?.trim() || (attachments.length ? TURN.attachmentsOnly : undefined);
     if (message && message.length > MAX_MESSAGE_CHARS) fail("INVALID_INPUT", `Messages are limited to ${MAX_MESSAGE_CHARS} characters.`);
     const form = conversation.pendingForm ?? null;
     let formResponse: Doc<"turns">["formResponse"];

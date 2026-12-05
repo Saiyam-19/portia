@@ -2,6 +2,7 @@ import { z } from "zod";
 import { formInputSchema } from "../chat/contracts";
 import { calculateChargeBatch, chargeCalculationsSchema } from "../maritime/calculator-batch";
 import { getVessel, searchVessels } from "../maritime/vessels";
+import { FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
 import type { AgentStore } from "./store";
 import { conversationWorkspace } from "./workspace";
 
@@ -36,7 +37,7 @@ const calculationInput = z.object({ calculations: chargeCalculationsSchema }).st
 const searchInput = z.object({ query: z.string().min(1).max(160), limit: z.number().int().min(1).max(50).default(5) }).strict();
 const vesselInput = z.object({ id: z.string().min(1).max(20), id_type: z.enum(["imo", "mmsi"]).default("imo") }).strict();
 
-export const FORM_TOOL = "ask_user_input";
+export const FORM_TOOL = "ask_user_input" satisfies keyof typeof TOOL_DESCRIPTIONS;
 
 /**
  * The tool list is built once and never varies by user or turn: tool schemas sit
@@ -46,7 +47,7 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
   return [
     {
       name: "bash",
-      description: "Run a bash command in this conversation's sandbox: read tariffs under /ports, read and edit saved memory under /memories and working notes at /notes/current.md, and use /work and /tmp as scratch. Edits to /memories and /notes are saved when the command succeeds. No network. Not for arithmetic: use calculate_charge_batch.",
+      description: TOOL_DESCRIPTIONS.bash,
       inputSchema: schema(bashInput),
       // A rerun after a crash could repeat an append, so libfx never replays it on its own.
       idempotent: false,
@@ -64,7 +65,7 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
     },
     {
       name: "calculate_charge_batch",
-      description: "Calculate financial line items, totals, comparisons, GST, FX and rounding with exact decimal arithmetic. Ordered expressions reference earlier results with $id. Supports + - * / **, parentheses, ceil, floor, min, max and half-up round. All items fail together if one is invalid.",
+      description: TOOL_DESCRIPTIONS.calculate_charge_batch,
       inputSchema: schema(calculationInput),
       idempotent: true,
       execute(input) {
@@ -75,7 +76,7 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
     },
     {
       name: "search_vessels",
-      description: "Search vessels by name, IMO, MMSI or callsign.",
+      description: TOOL_DESCRIPTIONS.search_vessels,
       inputSchema: schema(searchInput),
       idempotent: true,
       execute(input, context) {
@@ -85,7 +86,7 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
     },
     {
       name: "get_vessel",
-      description: "Get vessel particulars by IMO or MMSI.",
+      description: TOOL_DESCRIPTIONS.get_vessel,
       inputSchema: schema(vesselInput),
       idempotent: true,
       execute(input, context) {
@@ -95,13 +96,13 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
     },
     {
       name: FORM_TOOL,
-      description: "Show the user a form for missing details, such as voyage particulars. Call it alone, after any lookups. The user's answers arrive as their next message, so end your turn after it returns.",
+      description: TOOL_DESCRIPTIONS[FORM_TOOL],
       inputSchema: schema(formInputSchema),
       idempotent: true,
       writes: true,
       execute(input) {
         formInputSchema.parse(input);
-        return "The form is now shown to the user. End your turn with one short sentence; do not call more tools.";
+        return FORM_SHOWN_RESULT;
       },
     },
   ];

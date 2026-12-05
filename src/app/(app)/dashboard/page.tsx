@@ -12,13 +12,10 @@ import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import type { ChatModel } from '@/lib/chat-model'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
 import { takeDraft } from '@/lib/chat/draft'
+import { STARTER_PROMPTS, TURN } from '@/lib/prompts'
 
-const PROMPTS = [
-  { label: 'Estimate a port call', detail: 'Charges for a vessel at Mumbai', text: 'Help me estimate port charges for my vessel at Mumbai.', icon: Calculator },
-  { label: 'Compare two ports', detail: 'Mumbai vs Jaigarh pilotage', text: 'Compare Mumbai & Jaigarh pilotage', icon: Scale },
-  { label: 'Browse coverage', detail: 'Which ports are supported?', text: 'Which ports are supported?', icon: List },
-  { label: 'Look up a vessel', detail: 'Find vessel details by IMO', text: 'Look up vessel IMO ', icon: Ship },
-]
+const ICONS = { calculator: Calculator, scale: Scale, list: List, ship: Ship }
+const STARTERS = STARTER_PROMPTS.map(prompt => ({ ...prompt, icon: ICONS[prompt.icon] }))
 
 export default function DashboardPage() {
   const [message, setMessage] = useState('')
@@ -38,7 +35,7 @@ export default function DashboardPage() {
   }, [])
 
   const handleSubmit = async () => {
-    const text = message.trim() || (attachments.length ? 'Please review the attached files.' : '')
+    const text = message.trim() || (attachments.length ? TURN.attachmentsOnly : '')
     if (!text || sendingRef.current) return
     sendingRef.current = true
     setLoading(true)
@@ -65,7 +62,7 @@ export default function DashboardPage() {
           <Composer size="hero" value={message} onChange={setMessage} onSend={() => void handleSubmit()} model={model} onModelChange={setModel} loading={loading} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} />
           {error && <Alert variant="destructive" className="mt-3"><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {PROMPTS.map(prompt => (
+            {STARTERS.map(prompt => (
               <button key={prompt.label} type="button" className="group flex items-center gap-2.5 rounded-card bg-surface/60 p-2.5 text-left shadow-hairline transition-[background-color,box-shadow] hover:bg-surface hover:shadow-raised disabled:opacity-50" disabled={loading}
                 onClick={() => { setMessage(prompt.text); textareaRef.current?.focus() }}>
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-hover-2 text-ink-2 group-hover:bg-accent-tint group-hover:text-accent-ink"><prompt.icon className="size-3.5" strokeWidth={1.9} aria-hidden="true" /></span><span><span className="block text-[12.5px] font-medium text-ink">{prompt.label}</span><span className="block text-[12px] text-ink-3">{prompt.detail}</span></span>
