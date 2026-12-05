@@ -3,16 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { saveDraft } from "@/lib/chat/draft";
+import { LANDING_EXAMPLES } from "@/lib/prompts";
 import { Icon, type IconName } from "./icons";
 
-/** Illustrative asks; the Mumbai figures match the design's Portia mock estimate. */
-const PROMPTS = [
-  "Port costs at Mumbai for 32,450 GRT, 48 hours",
-  "Compare Mumbai and Jaigarh for 30,000 GRT",
-  "Pilotage and towage at Paradip",
-  "Estimate a call at Kandla for IMO 9321483",
-  "Berth hire at Chennai, two days alongside",
-];
 const THANKS = "Opening Berthwise…";
 
 /**
@@ -110,7 +103,7 @@ export function Composer() {
 
   useEffect(() => {
     if (value || sent || prefersReducedMotion()) return;
-    const id = window.setInterval(() => setI((n) => (n + 1) % PROMPTS.length), 3400);
+    const id = window.setInterval(() => setI((n) => (n + 1) % LANDING_EXAMPLES.length), 3400);
     return () => window.clearInterval(id);
   }, [value, sent]);
 
@@ -207,7 +200,7 @@ export function Composer() {
             }
           }}
         />
-        <TextCascade className="composer-placeholder" text={sent ? THANKS : PROMPTS[i]!} />
+        <TextCascade className="composer-placeholder" text={sent ? THANKS : LANDING_EXAMPLES[i]!} />
       </div>
       <div className="composer-bar">
         <button type="button" className="composer-tool" aria-label="Attach files" title="Attach files" disabled={sent} onClick={() => picker.current?.click()}>
