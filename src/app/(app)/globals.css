@@ -760,6 +760,22 @@ button:hover .animated-underline::after {
     scale 150ms ease-out 350ms;
 }
 
+/* ── skeleton ─────────────────────────────────────────── */
+/* uiarc.dev's skeleton: a calm, finite pulse where each block dims a beat after the one before (--i). */
+.skeleton-block {
+  display: inline-block;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--line-strong) 70%, transparent);
+  animation: skeleton-pulse 1.8s ease-in-out calc(var(--i, 0) * 90ms) 11 both;
+}
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block { animation: none; }
+}
+
 /* ── shared keyframes ─────────────────────────────────── */
 
 @keyframes shimmer-text {

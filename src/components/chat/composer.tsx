@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { Composer as VisualComposer } from '@/components/berthwise/composer'
 import type { ChatModel } from '@/lib/chat-model'
 import { Paperclip } from 'lucide-react'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { AttachmentChips, AttachmentPicker } from '@/components/artifacts/attachments'
 import { useArtifactUpload } from '@/components/artifacts/use-artifact-upload'
-import { ARTIFACT_ACCEPT, MAX_TURN_ATTACHMENTS, type ArtifactRef } from '@/lib/artifacts/shared'
+import { MAX_TURN_ATTACHMENTS, type ArtifactRef } from '@/lib/artifacts/shared'
 
 interface Props {
   value: string
@@ -26,7 +26,6 @@ interface Props {
 }
 
 export default function Composer({ loading = false, onStop, onSend, attachments = [], onAttachmentsChange, ...props }: Props) {
-  const input = useRef<HTMLInputElement>(null)
   const [picker, setPicker] = useState(false)
   const [dragging, setDragging] = useState(false)
   const uploader = useArtifactUpload()
@@ -50,12 +49,11 @@ export default function Composer({ loading = false, onStop, onSend, attachments 
     onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
     onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragging(false); void upload(Array.from(event.dataTransfer.files)) } }}
     onPasteCapture={event => { if (event.clipboardData.files.length) { event.preventDefault(); void upload(Array.from(event.clipboardData.files)) } }}>
-    <input ref={input} type="file" multiple accept={ARTIFACT_ACCEPT} className="hidden" aria-label="Upload attachments" onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = '' }} />
     <VisualComposer {...props} busy={loading && !!onStop} disabled={uploader.busy || (loading && !onStop)} onSend={onSend} onStop={onStop ?? (() => {})} hasAttachments={attachments.length > 0}
       attachmentPreview={<AttachmentChips files={attachments} onRemove={disabled ? undefined : id => onAttachmentsChange?.(attachments.filter(file => file.id !== id))} />}
-      attachmentControl={<Tooltip label="Attach files"><Button variant="ghost" size="icon-xs" aria-label="Attach files" disabled={disabled || attachments.length >= MAX_TURN_ATTACHMENTS} onClick={() => setPicker(true)}><Paperclip strokeWidth={1.9} /></Button></Tooltip>} />
+      attachmentControl={<Tooltip label="Attach files"><Button variant="ghost" size="icon-xs" aria-label="Attach files" disabled={disabled} onClick={() => setPicker(true)}><Paperclip strokeWidth={1.9} /></Button></Tooltip>} />
     {uploader.busy && <p role="status" className="mt-2 px-2 text-xs text-ink-3">{uploader.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${uploader.progress}%`}</p>}
     {uploader.error && <p role="alert" className="mt-2 px-2 text-xs artifact-error">{uploader.error}</p>}
-    <AttachmentPicker open={picker} onOpenChange={setPicker} selected={attachments} onSelect={file => append([file])} onUpload={() => input.current?.click()} />
+    <AttachmentPicker open={picker} onOpenChange={setPicker} selected={attachments} onAttach={files => onAttachmentsChange?.(files)} />
   </div>
 }
