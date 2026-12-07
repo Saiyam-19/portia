@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { saveDraft } from "@/lib/chat/draft";
 import { LANDING_EXAMPLES } from "@/lib/prompts";
+import { goToApp } from "./Handoff";
 import { Icon, type IconName } from "./icons";
 
 const THANKS = "Opening Berthwise…";
@@ -147,8 +148,8 @@ export function Composer() {
         // Attachments stay behind: the app's composer takes uploads once the user is signed in.
         saveDraft(value);
         setSent(true);
-        // The app has its own root layout, so this is a full page load.
-        window.location.assign(new URL("/dashboard", window.location.origin).href);
+        // The app has its own root layout, so this is a full page load, made under the loader cover.
+        goToApp("/dashboard");
       }}
     >
       {files.length > 0 && (

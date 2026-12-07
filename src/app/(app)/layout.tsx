@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/dashboard/theme-provider";
+import { HANDOFF_SCRIPT, HandoffCover } from "@/components/auth/handoff-cover";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -30,8 +31,12 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: HANDOFF_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>{children}</ThemeProvider>
+        <HandoffCover />
       </body>
     </html>
   );
