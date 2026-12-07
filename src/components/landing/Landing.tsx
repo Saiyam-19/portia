@@ -8,6 +8,7 @@ import { Faq } from "./Faq";
 import { Footer, FooterWordmark } from "./Footer";
 import { Hero } from "./Hero";
 import { Journey } from "./journey/Journey";
+import { Handoff } from "./Handoff";
 import { Loader } from "./Loader";
 import { Nav } from "./Nav";
 import { Scrollbar } from "./Scrollbar";
@@ -19,6 +20,7 @@ export function Landing() {
     <>
       <SmoothScroll />
       <Loader />
+      <Handoff />
       <Scrollbar />
       <Nav />
       <FooterWordmark />

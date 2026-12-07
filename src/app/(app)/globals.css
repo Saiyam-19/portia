@@ -952,3 +952,47 @@ button:hover .animated-underline::after {
 .app-root .artifact-error {
   color: color-mix(in oklch, var(--red) 65%, var(--ink));
 }
+
+/* ── landing → app hand-off cover ─────────────────────────
+ * The landing loader (site globals .loader) picked up mid-fill: same cream panel and
+ * charcoal emblem, shown only when the landing page handed over (html.is-handoff).
+ * ────────────────────────────────────────────────────────── */
+
+.handoff-cover {
+  display: none;
+}
+.is-handoff {
+  overflow: hidden;
+}
+.is-handoff .handoff-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: #f4e3c5;
+  border-radius: 0 0 32px 32px;
+}
+.handoff-mark {
+  position: relative;
+  width: 46px;
+}
+.handoff-mark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: #252820;
+}
+.handoff-ghost {
+  opacity: 0.1;
+}
+.handoff-fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc(100% - var(--p, 0.5) * 100%) 0 0 0);
+}
+@media (max-width: 767px) {
+  .handoff-mark {
+    width: 36px;
+  }
+}

@@ -529,6 +529,10 @@ html::-webkit-scrollbar {
   background: #f4e3c5;
   border-radius: 0 0 32px 32px;
 }
+/* Played in reverse on the way into the app: it rises from below, so the leading edge is the top. */
+.loader-handoff {
+  border-radius: 32px 32px 0 0;
+}
 .is-loading {
   overflow: hidden;
 }
