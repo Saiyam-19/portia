@@ -3,23 +3,31 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { authClient } from '@/lib/auth/client'
 import { Eye, EyeOff } from 'lucide-react'
-import { LogoMark } from '@/components/landing/Logo'
+import { authClient } from '@/lib/auth/client'
+import { Button, IconSwap } from '@/components/berthwise/ui/button'
+import { cn } from '@/lib/utils'
+
+type Tab = 'signin' | 'signup'
+
+const COPY = {
+  signin: { title: 'Welcome back', lede: 'Sign in to pick up your port calls where you left them.', submit: 'Sign in' },
+  signup: { title: 'Create your account', lede: 'Estimate port-call costs from published scales of rates.', submit: 'Create account' },
+} satisfies Record<Tab, { title: string; lede: string; submit: string }>
+
+const FIELD =
+  'h-9 w-full rounded-control bg-field px-3 text-[13px] text-ink shadow-hairline outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-accent'
 
 export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
   const searchParams = useSearchParams()
-  const [tab, setTab] = useState<'signin' | 'signup'>(
-    basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin'
-  )
+  const [tab, setTab] = useState<Tab>(basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-
-  const switchTab = (next: 'signin' | 'signup') => {
+  const switchTab = (next: Tab) => {
     setTab(next)
     setError(null)
   }
@@ -31,137 +39,102 @@ export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
 
     try {
       if (tab === 'signin') {
-        const { error } = await authClient.signIn.email({ email, password });
-        if (error) setError(error.message ?? 'Sign in failed.');
+        const { error } = await authClient.signIn.email({ email, password })
+        if (error) setError(error.message ?? 'Sign in failed.')
         // Reset cached Better Auth/Convex state from the previous signed-out user.
-        else { window.location.assign('/dashboard'); }
+        else window.location.assign('/dashboard')
       } else {
-        if (!basicSignup) { setError('Account creation is not enabled for this preview.'); return; }
-        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0] });
-        if (error) setError(error.message ?? 'Account creation failed.');
-        else { window.location.assign('/dashboard'); }
+        if (!basicSignup) { setError('Account creation is not enabled for this preview.'); return }
+        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0] })
+        if (error) setError(error.message ?? 'Account creation failed.')
+        else window.location.assign('/dashboard')
       }
-    } catch { setError('Couldn’t connect. Please try again.'); }
-    finally { setLoading(false); }
+    } catch { setError('Couldn’t connect. Please try again.') }
+    finally { setLoading(false) }
   }
 
+  const copy = COPY[tab]
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-4 py-12">
-      {/* Logo */}
-      <Link href="/" className="flex items-center gap-2 mb-8">
-        <LogoMark className="h-9 w-auto text-slate-900" aria-hidden />
-        <span className="text-2xl font-bold text-slate-900 tracking-tight">Berthwise</span>
-      </Link>
+    <div className="w-full max-w-sm">
+      <h1 className="text-xl font-semibold tracking-tight text-ink">{copy.title}</h1>
+      <p className="mt-1.5 text-[13px] leading-5 text-ink-3">{copy.lede}</p>
 
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-          {/* Tab switcher */}
-          <div className="flex bg-slate-100 rounded-xl p-1 mb-8">
-            <button
-              onClick={() => switchTab('signin')}
-              className={`flex-1 text-sm font-medium py-2 rounded-lg transition-all ${
-                tab === 'signin'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              onClick={() => switchTab('signup')}
-              disabled={!basicSignup}
-              className={`flex-1 text-sm font-medium py-2 rounded-lg transition-all ${
-                tab === 'signup'
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Create Account
-            </button>
-          </div>
-
-          {/* Email / Password form */}
-          <form onSubmit={handleEmailAuth} className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                required
-                className="w-full px-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                  Password
-                </label>
-
-              </div>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  minLength={8}
-                  maxLength={128}
-                  autoComplete={tab === 'signin' ? 'current-password' : 'new-password'}
-                  className="w-full px-4 py-2.5 pr-11 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <div className="bg-red-50 text-red-600 text-sm rounded-xl px-4 py-3 border border-red-100">
-                {error}
-              </div>
+      <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
+        {(['signin', 'signup'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            disabled={id === 'signup' && !basicSignup}
+            onClick={() => switchTab(id)}
+            className={cn(
+              'h-7 rounded-[7px] text-[12.5px] font-medium transition-[background-color,color,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50',
+              tab === id ? 'bg-surface text-ink shadow-btn' : 'text-ink-2 hover:text-ink',
             )}
+          >
+            {id === 'signin' ? 'Sign in' : 'Create account'}
+          </button>
+        ))}
+      </div>
 
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 text-white font-medium py-2.5 rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed text-sm"
-            >
-              {loading
-                ? 'Please wait…'
-                : tab === 'signin'
-                ? 'Sign In'
-                : 'Create Account'}
-            </button>
-          </form>
-          <p className="mt-4 text-xs text-slate-500">Password recovery by email is not available yet.</p>
+      <form onSubmit={handleEmailAuth} className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="email" className="block text-xs font-medium text-ink-2">Email</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+            autoComplete="email"
+            required
+            className={cn(FIELD, 'mt-1.5')}
+          />
         </div>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
-          By continuing, you agree to our{' '}
-          <Link href="/terms" className="text-blue-600 hover:underline">
-            Terms
-          </Link>{' '}
-          and{' '}
-          <Link href="/privacy" className="text-blue-600 hover:underline">
-            Privacy Policy
-          </Link>
-          .
-        </p>
-      </div>
+        <div>
+          <label htmlFor="password" className="block text-xs font-medium text-ink-2">Password</label>
+          <div className="relative mt-1.5">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              minLength={8}
+              maxLength={128}
+              autoComplete={tab === 'signin' ? 'current-password' : 'new-password'}
+              className={cn(FIELD, 'pr-10')}
+            />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute top-1/2 right-1 -translate-y-1/2 active:scale-100"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <IconSwap on={showPassword} a={<Eye strokeWidth={1.9} />} b={<EyeOff strokeWidth={1.9} />} />
+            </Button>
+          </div>
+        </div>
+
+        {error && <p role="alert" className="rounded-control bg-red-tint px-3 py-2 text-[13px] text-red">{error}</p>}
+
+        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
+          {loading ? 'Please wait…' : copy.submit}
+        </Button>
+      </form>
+
+      <p className="mt-4 text-xs text-ink-3">Password recovery by email is not available yet.</p>
+      <p className="mt-8 text-xs text-ink-3">
+        By continuing, you agree to our{' '}
+        <Link href="/terms" className="text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">Terms</Link>
+        {' '}and{' '}
+        <Link href="/privacy" className="text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">Privacy Policy</Link>.
+      </p>
     </div>
   )
 }
