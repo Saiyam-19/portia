@@ -11,7 +11,7 @@ it("matches every tariff checksum and traces the assets into the chat route", as
     const contents = await readFile(new URL(`../../data/ports/${relative}`, import.meta.url));
     expect(createHash("sha256").update(contents).digest("hex"), relative).toBe(checksum);
   }
-  expect(nextConfig.outputFileTracingIncludes?.["/api/chat"]).toContain("./data/ports/**/*");
+  expect(nextConfig.outputFileTracingIncludes?.["/api/chat"]).toContain("./data/ports/**/*.md");
 });
 
 it("loads only allowlisted port slugs, under /ports", async () => {
