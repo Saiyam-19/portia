@@ -56,14 +56,13 @@ logging in. App authentication protects management and attachment selection, not
 the object URL. The upload UI discloses this before use. Deploy the new
 Convex functions/schema with the frontend using the existing deployment flow.
 
-PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG/JPEG/WebP/GIF, MP3/WAV/M4A/OGG
+PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG/JPEG/WebP/GIF
 are accepted. Limits: 16 MB per original, four files per message, twenty files per
 conversation, 256 KB per Markdown copy, one hundred PDF pages (ten for scanned PDFs,
-which go through one bounded model call). Text PDFs, Word and
+which go through one bounded model call). Text PDFs, Word (keeping headings, lists and tables) and
 Excel are extracted locally; blank pages stay local, and only pages that paint images
-send a PDF to model conversion. Text files must be UTF-8. Images, audio and scanned PDFs need the existing
-live OpenRouter configuration: one bounded Model 1 call converts images/scans;
-audio uses one Gemini Flash-Lite transcription call through the same provider/key.
+send a PDF to model conversion. Text files must be UTF-8. Images and scanned PDFs need the existing
+live model configuration: one bounded Model 1 call converts images/scans.
 The two chat models and agent loop are unchanged. A replacement that fails to convert
 keeps the previous ready version in use and shows the error. Upload batches have their
 own rolling limit (`PORTIA_UPLOADS_PER_MINUTE`/`_PER_HOUR`, default 10/60), separate from

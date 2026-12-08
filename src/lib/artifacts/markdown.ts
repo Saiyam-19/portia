@@ -29,10 +29,13 @@ export async function artifactMarkdown(file: InputFile, options: Options = {}): 
     return checked(title + text);
   }
   if (ext === 'docx') {
-    const { extractRawText } = await import('mammoth');
-    const result = await extractRawText({ buffer: Buffer.from(file.bytes) });
-    if (!result.value.trim()) throw new ArtifactError('No readable text was found in this Word document.');
-    return checked(title + result.value);
+    // HTML keeps headings, lists and tables, which raw text flattens; images are dropped rather than inlined as base64.
+    const [{ convertToHtml, images }, { NodeHtmlMarkdown }] = await Promise.all([import('mammoth'), import('node-html-markdown')]);
+    const { value: html } = await convertToHtml({ buffer: Buffer.from(file.bytes) }, { convertImage: images.imgElement(async () => ({ src: '' })) });
+    // Table cells flatten their paragraphs, so join them with a literal <br> as the xlsx path does.
+    const markdown = NodeHtmlMarkdown.translate(html.replace(/<td\b[^>]*>[\s\S]*?<\/td>/g, td => td.replaceAll('</p><p>', '&lt;br&gt;')), { ignore: ['img'] });
+    if (!markdown.trim()) throw new ArtifactError('No readable text was found in this Word document.');
+    return checked(title + markdown);
   }
   if (ext === 'xlsx') {
     const { default: readXlsx } = await import('read-excel-file/node');
@@ -69,27 +72,22 @@ const PREFACE = '> Text view generated from the original file. Check unclear tex
 const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 const INCOMPLETE = 'The model could not produce a complete text view. Split the file or retry from Artifacts.';
 
-/** libfx 0.0.16 accepts images but has no PDF/audio blocks; keep their adapter at the upload boundary. */
+/** libfx 0.0.16 accepts images but has no PDF blocks; keep the adapter at the upload boundary. */
 async function nativeMarkdown(file: InputFile, options: Options) {
   const env = options.env ?? process.env;
   if (modelMode(env) !== 'live') throw new ArtifactError('This file needs multimodal conversion. Enable the existing live model configuration, then retry from Artifacts.');
   const ext = fileExtension(file.name);
   const data = Buffer.from(file.bytes).toString('base64');
-  // The two chat models accept images/files but not audio. This is a one-time upload
-  // transcription on OpenRouter whichever provider serves chat; chat sessions are unchanged.
-  const audio = ['mp3', 'wav', 'm4a', 'ogg'].includes(ext);
-  if (!audio && ext !== 'pdf' && !IMAGE_TYPES[ext]) throw new ArtifactError('This file type cannot be converted.');
-  if (!audio && llmProvider(env) === 'anthropic') return claudeMarkdown(ext, data, env, options);
-  if (audio && !env.OPENROUTER_API_KEY) throw new ArtifactError('Audio transcription needs OPENROUTER_API_KEY. Upload a transcript instead.');
+  if (ext !== 'pdf' && !IMAGE_TYPES[ext]) throw new ArtifactError('This file type cannot be converted.');
+  if (llmProvider(env) === 'anthropic') return claudeMarkdown(ext, data, env, options);
   const attachment = ext === 'pdf' ? { type: 'file', file: { filename: file.name, file_data: `data:application/pdf;base64,${data}` } }
-    : audio ? { type: 'input_audio', input_audio: { data, format: ext } }
     : { type: 'image_url', image_url: { url: `data:${IMAGE_TYPES[ext]};base64,${data}` } };
   const response = await (options.fetchImpl ?? fetch)(`${OPENROUTER_BASE_URL}/chat/completions`, {
     method: 'POST', signal: AbortSignal.timeout(180_000),
     headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: audio ? 'google/gemini-2.5-flash-lite' : modelIds(env)['model-1'], stream: false, max_tokens: audio ? 8_000 : MAX_REQUEST_OUTPUT_TOKENS,
-      ...(audio ? {} : { reasoning: { effort: 'low', exclude: true } }),
+      model: modelIds(env)['model-1'], stream: false, max_tokens: MAX_REQUEST_OUTPUT_TOKENS,
+      reasoning: { effort: 'low', exclude: true },
       provider: { allow_fallbacks: true, data_collection: 'deny' },
       ...(ext === 'pdf' ? { plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }] } : {}),
       messages: [
@@ -100,7 +98,7 @@ async function nativeMarkdown(file: InputFile, options: Options) {
   });
   if (!response.ok) throw new ArtifactError(`File conversion is unavailable (status ${response.status}). Retry from Artifacts.`);
   const result = await response.json() as { choices?: Array<{ message?: { content?: string }; finish_reason?: string }>; usage?: Record<string, unknown>; error?: unknown };
-  console.info('artifact_conversion', { modelAlias: audio ? 'audio-transcription' : 'model-1', usage: result.usage });
+  console.info('artifact_conversion', { modelAlias: 'model-1', usage: result.usage });
   const choice = result.choices?.[0];
   if (result.error || choice?.finish_reason !== 'stop' || !choice.message?.content?.trim()) throw new ArtifactError(INCOMPLETE);
   return PREFACE + choice.message.content;

@@ -6,7 +6,7 @@ export const MAX_CONVERSATION_FILES = 20;
 export const MAX_PDF_PAGES = 100;
 /** Scans go through one model call capped at 8,192 output tokens, which fits only a few dense pages. */
 export const MAX_SCANNED_PDF_PAGES = 10;
-export const ARTIFACT_ACCEPT = '.md,.txt,.csv,.json,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.gif,.mp3,.wav,.m4a,.ogg';
+export const ARTIFACT_ACCEPT = '.md,.txt,.csv,.json,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.gif';
 
 export type ArtifactRef = { id: string; name: string; mimeType: string; size: number; revision: number };
 export type FilesContext = { files: ArtifactRef[]; removed: string[] };
@@ -19,7 +19,7 @@ export function fileExtension(name: string) { return name.split('.').at(-1)?.toL
 export function uploadError(file: { name: string; size: number }): string | null {
   if (!file.name.trim() || file.name.length > 180 || /[\x00-\x1f/\\]/.test(file.name)) return 'Use a filename of 1–180 characters without slashes.';
   if (!Number.isSafeInteger(file.size) || file.size <= 0 || file.size > MAX_FILE_BYTES) return 'Files must be nonempty and at most 16 MB.';
-  if (!EXTENSIONS.has(fileExtension(file.name))) return 'Supported: PDF, DOCX, XLSX, Markdown, text, CSV, JSON, images and audio.';
+  if (!EXTENSIONS.has(fileExtension(file.name))) return 'Supported: PDF, DOCX, XLSX, Markdown, text, CSV, JSON and images.';
   return null;
 }
 export function fileSize(bytes: number) {
