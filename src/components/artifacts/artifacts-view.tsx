@@ -84,7 +84,7 @@ export default function ArtifactsView() {
         </div>
         <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void upload.upload(chosen, id); event.target.value = '' }} />
         <div className={`mt-5 rounded-card border border-dashed px-4 py-3 text-[13px] ${dragging ? 'border-accent bg-accent-tint text-accent-ink' : 'border-line-strong text-ink-3'}`}>
-          {upload.busy ? <p role="status" className="flex items-center gap-2"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />{upload.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${upload.progress}%`}</p> : <p>Drop files here, or use Upload files. PDF, Word, Excel, text, images and audio · up to 16 MB each.</p>}
+          {upload.busy ? <p role="status" className="flex items-center gap-2"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />{upload.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${upload.progress}%`}</p> : <p>Drop files here, or use Upload files. PDF, Word, Excel, text and images · up to 16 MB each.</p>}
         </div>
         <p className="mt-2 text-[11.5px] text-ink-3">Uploaded files and their text views can be opened by anyone with their file link.</p>
         {(error || upload.error) && <p role="alert" className="mt-3 text-[13px] artifact-error">{error || upload.error}</p>}

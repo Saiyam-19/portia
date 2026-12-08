@@ -11,7 +11,7 @@ existing just-bash. Keep libfx, memory and append-only conversation caching.
   their object URL. The upload UI discloses this. No paid upgrade or ACL override.
 - Existing login controls file management, metadata and attachment selection.
   Owner-scoped Convex metadata records storage keys, status and revisions.
-- Text/PDF/Word/Excel convert locally. Images, audio and scanned PDFs use one
+- Text/PDF/Word/Excel convert locally. Images and scanned PDFs use one
   bounded native multimodal conversion when live inference is configured.
   Conversion is an upload helper, not another agent or conversation loop.
 - Owned, ready files attach to turns; display references persist. Only changed
