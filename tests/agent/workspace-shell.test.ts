@@ -12,7 +12,7 @@ describe("workspace shell", () => {
   it("treats /dev/null as a discard target", async () => {
     const { shell } = await workspace();
     expect(await shell.bash("cat /missing 2>/dev/null; echo done")).toEqual({ stdout: "done\n", stderr: "", exitCode: 0 });
-    expect((await shell.bash("grep -c PORT /ports/mumbai/tariffs.md >/dev/null && echo quiet")).stdout).toBe("quiet\n");
+    expect((await shell.bash("grep -c PORT /ports/mumbai/mumbai-sor-2026-05.md >/dev/null && echo quiet")).stdout).toBe("quiet\n");
     expect((await shell.bash("cat /dev/null | wc -c")).stdout.trim()).toBe("0");
   });
 

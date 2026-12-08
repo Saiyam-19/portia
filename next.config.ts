@@ -3,8 +3,9 @@ import { wgslTurbopackRule } from "@vgpu/wgsl/next";
 
 // Every route that builds the agent can run a turn (the chat routes start and resume
 // them; /api/libfx continues them from the queue), so each needs the tariff files the
-// workspace mounts at /ports and just-bash's runtime assets.
-const agentAssets = ["./data/ports/**/*", "./node_modules/just-bash/dist/**/*"];
+// workspace mounts at /ports and just-bash's runtime assets. Only the Markdown is mounted;
+// the original PDFs and their images stay out of the function bundle.
+const agentAssets = ["./data/ports/**/*.md", "./node_modules/just-bash/dist/**/*"];
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["just-bash"],
