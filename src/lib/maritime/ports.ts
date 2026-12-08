@@ -9,12 +9,16 @@ export const PORT_ASSET_MANIFEST: Record<string, string> = {
   "bpcl-liquid-cargo-jetty/Lighterage.md": "ba0a6d9723f3163d019f430cea6e631f67a94cddeaad10d323507056e9222cd4",
   "gateway-terminals-india-pvt-ltd/gti-tariff-2026-05.md": "9fc8a94933f048c290ba9c8f6950d67963b06b452e0c8b05d5d7cebe9844e35b",
   "ictpl/tarrifs.md": "7ca136466f49d534dcb2fcc3c4e6e3ac33bf3a04959105fe227c298edfb2804f",
+  "jaigarh/jaigarh-berthing-policy-2022-08.md": "c414b8beb230a2b51a82f23bf676c540df3572fd2781c4886cb9708c18b32141",
   "jaigarh/jaigarh-tariff-2026-05.md": "42d2272cb4e4590e447c51644562405b3eef3c4459e6a55fcae871056b5360e6",
+  "jawahar-nehru-port-authority-jnpa/jnpa-berthing-guidelines-2026-06.md": "b83ef873a367b09f10df8d7af1a0545ca11671a43b35599faf57beae540c1aab",
   "jawahar-nehru-port-authority-jnpa/jnpa-sor-2026-05.md": "d062681e1f29c7deb5d5f678fc9d933824ba895b05dcdbdd919dde879bac678d",
   "jsw-jnpt-liquid-terminal/jsw-jnpt-liquid-sor-2024-11.md": "d21cc3ed4d0124919c89fd122dfab861d4a821e87f415dcdfb17ca88a4e900b5",
   "konkan-lng-ltd/tarrifs.md": "afdcb2f108b9b26e58ff525fa5c5a609c3ddeb3c1d9233d6f14c198f29fb7b2e",
   "mumbai-container-terminal/bmct-sor-2026-04.md": "e8395629b9c9e3fbcd76618b259806ba4faee7d22f51e9f2d2facbecbcb94c4a",
   "mumbai-cruise-terminal/tarrifs.md": "15499f3ed840a5767e9a1574789f4b3c20c8f9512187aafbd828c95b76f07ab6",
+  "mumbai/mumbai-berthing-policy-2020.md": "36a5826728c11bb99ef09e1f50c26dadcb5ead0ea35bc56497bfbc7964cc75a0",
+  "mumbai/mumbai-pilotage-2024-03.md": "6c9bcd6672dbbc17fca90a3084d72c232b731f46eded33c00a74ad3c2f6d2fd2",
   "mumbai/mumbai-sor-2026-05.md": "a987717c3b3d459fabbcb96c3ba26fc712ba97ede18f34651565f55f0f2ec8d7",
   "nhava-sheva-freeport-terminal/nsft-tariff-2026-05.md": "75e0461060e6b05acfa7a25719535a0f4521cc6c030d5cf104ee750d5990486b",
   "nhava-sheva-gateway-terminal/nsigt-sor-2026-04.md": "2f0e1c93efeb2d4d140122ff5d433632e1b81ba683232988b3eefd2cb34529f7",
@@ -24,6 +28,8 @@ export const PORT_ASSET_MANIFEST: Record<string, string> = {
 };
 
 const VERIFICATION_MARKERS = /<!-- (?:\/?visual|text-layer: [\s\S]*?) -->/g;
+/** Passages a newer or more specific document replaces stay in the transcription but are not shown to the agent. */
+const OMITTED = /<!-- omitted: ([\s\S]*?) -->[\s\S]*?<!-- \/omitted -->/g;
 
 export const SUPPORTED_PORTS = [...new Set(
   Object.keys(PORT_ASSET_MANIFEST).map((relative) => relative.split("/")[0]!),
@@ -39,7 +45,7 @@ export async function loadPortTariffDocuments(slug: string): Promise<{ path: str
     const actualHash = createHash("sha256").update(contents).digest("hex");
     if (actualHash !== expectedHash) throw new Error(`Tariff asset checksum mismatch: ${relative}`);
     // Visual-check and text-layer markers only serve verification (scripts/ports/verify.ts); page markers stay for citations.
-    return { path: `/ports/${relative}`, contents: contents.toString("utf8").replace(VERIFICATION_MARKERS, "") };
+    return { path: `/ports/${relative}`, contents: contents.toString("utf8").replace(OMITTED, "*[Omitted: $1]*").replace(VERIFICATION_MARKERS, "") };
   }));
   return documents;
 }
