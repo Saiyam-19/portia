@@ -6,7 +6,8 @@
  *
  * The Markdown (or a `<doc>.partN.md` slice of it, checked with --pages) sits next to `<doc>.pdf` and marks pages with `<!-- page N -->`. Text that
  * the PDF has no text layer for (scans, text inside images) goes between `<!-- visual -->`
- * and `<!-- /visual -->`; it is checked by eye, not here. Where the text layer has text the page does not
+ * and `<!-- /visual -->`; it is checked by eye, not here. A page held wholly in visual spans (a scan whose text layer is
+ * OCR) is skipped. Where the text layer has text the page does not
  * print (white or clipped text), or prints differently, the document keeps what is printed and declares the
  * text layer's version as `<!-- text-layer: … -->`; it counts as matched and is listed in the output.
  *
@@ -36,10 +37,13 @@ const range = Array.from({ length: (last ?? first!) - first! + 1 }, (_, i) => fi
 /** Markdown page bodies with markup and visually checked spans removed. */
 const pages = new Map<number, string>();
 const declared = new Map<number, string[]>();
-const markdown = readFileSync(file, "utf8").replace(/<!-- visual -->[\s\S]*?<!-- \/visual -->/g, " ");
-for (const [, page, body] of markdown.matchAll(/<!-- page (\d+) -->([\s\S]*?)(?=<!-- page \d+ -->|$)/g)) {
-  declared.set(Number(page), [...body!.matchAll(/<!-- text-layer: ([\s\S]*?) -->/g)].map(match => match[1]!));
-  pages.set(Number(page), body!
+/** Pages transcribed wholly by eye: a scan whose text layer is OCR, which is not the evidence. */
+const scanned = new Set<number>();
+for (const [, page, raw] of readFileSync(file, "utf8").matchAll(/<!-- page (\d+) -->([\s\S]*?)(?=<!-- page \d+ -->|$)/g)) {
+  const body = raw!.replace(/<!-- visual -->[\s\S]*?<!-- \/visual -->/g, " ");
+  if (raw!.includes("<!-- visual -->") && !body.replace(/<!--[\s\S]*?-->|\s/g, "")) scanned.add(Number(page));
+  declared.set(Number(page), [...body.matchAll(/<!-- text-layer: ([\s\S]*?) -->/g)].map(match => match[1]!));
+  pages.set(Number(page), body
     .replace(/<!-- text-layer: ([\s\S]*?) -->/g, " $1 ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
@@ -80,6 +84,7 @@ if (unmarked.length) { console.log(`✗ no page marker for pages ${unmarked.join
 for (const page of range) {
   const source = pdftotext(page), body = pages.get(page) ?? "";
   if (!source.replace(/\s/g, "")) { console.log(`· page ${page}: no text layer, visual check only`); continue; }
+  if (scanned.has(page)) { console.log(`· page ${page}: transcribed by eye (text layer ignored), visual check only`); continue; }
   const n = difference(numbers(source), numbers(body)), w = difference(words(source), words(body));
   const order = n.missing.length || n.extra.length ? [] : outOfOrder(numbers(body), numbers(source));
   const ok = !n.missing.length && !n.extra.length;

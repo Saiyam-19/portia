@@ -19,9 +19,25 @@ Terminals still on unverified legacy copies (no original yet): `bpcl-cargo-jetty
 
 - `# title` and a `>` provenance block (issuer, source URL, retrieval date, original file, page count, SHA-256), then `<!-- page N -->` at the start of every PDF page. The agent cites these pages.
 - Verbatim text: typos, number formatting and wording of the original are kept. GFM tables; `<br>` within a cell; `〃` where a merged cell continues across rows or columns; HTML tables when headers cannot be flattened.
-- `<!-- visual -->…<!-- /visual -->`: text the PDF has no text layer for (scans, numbers or words drawn as images), checked by eye.
+- `<!-- visual -->…<!-- /visual -->`: text the PDF has no text layer for (scans, numbers or words drawn as images), checked by eye. A scanned page whose text layer is only OCR is wrapped whole, and the verifier then skips it. A span never crosses a page marker.
 - `<!-- text-layer: … -->`: text the PDF's text layer contains but the page does not print, or prints differently. The visible Markdown keeps what is printed.
-- The loader strips the `visual` and `text-layer` markers before mounting, so the agent sees only the document text and page markers.
+- `<!-- omitted: REASON -->…<!-- /omitted -->`: a passage that a newer or more specific document duplicates or contradicts. It stays transcribed, so the file still matches its PDF. The agent sees `*[Omitted: REASON]*` in its place instead, and REASON names the document and page that apply. A span never crosses a page marker.
+- The loader replaces `omitted` spans and strips the `visual` and `text-layer` markers before mounting, so the agent sees only the document text and page markers.
+- For a scan, only the non-text content is kept as an image (a logo, seal or signature, cropped with `pdftoppm -x -y -W -H` when the PDF embeds the whole page as one image). Full-page scans stay in the PDF.
+
+## Overlaps between documents
+
+Each terminal's documents are reviewed together for duplication, contradiction and chronology before they are mounted. Where two official documents overlap, the newer or more specific one is kept and the other passage is marked `omitted`.
+
+| Document | Decision |
+| --- | --- |
+| Mumbai berth hire amendment circular TM/Z-1/09 (15 May 2026) | Not kept. Its §2.17 Composite Berth Hire tables and note 1 (iv) are reproduced in `mumbai-sor-2026-05` p.21–22, the SOR updated on 09-05-2026. |
+| `mumbai-berthing-policy-2020` | Kept. Four passages are omitted against `mumbai-sor-2026-05`: §17 penal berth hire and §21 coastal priority berthing (duplicates); §18 shifting for Port convenience (the SOR's p.12–13 definition replaces it); and §29(ii) cruise ousting-priority remission (the SOR's §2.17 note 8 gives cruise vessels no exemption). |
+| `jnpa-berthing-guidelines-2026-06` | Kept. The p.3 Coastal Berth (NSDT-CB) block of the 29 Dec 2025 circular is omitted, because the circular of 8 June 2026 on p.1 replaces it (draft 9.2 m → 10 m). |
+| `mumbai-pilotage-2024-03`, `jaigarh-berthing-policy-2022-08` | Kept whole. No overlap with the tariffs. |
+| `jnpa-sor-2026-05` §8 (MbPA port dues for JNPA) | Kept. These are 18% of `mumbai-sor-2026-05` §2.16 and agree to the 4th decimal. |
+
+`jsw-jnpt-liquid-sor-2024-11` states its charges apply "till 31st March 2025". It is still the latest published edition, so it stays.
 
 ## Adding or replacing a document
 
