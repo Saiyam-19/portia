@@ -58,9 +58,9 @@ function scriptForUser(message: Message): Reply {
     const numbers = [...text.matchAll(/:\s*(\d+(?:\.\d+)?)\s*$/gm)].map(match => match[1]);
     const grt = numbers[0] ?? "25000";
     return { tool: { name: "calculate_charge_batch", arguments: { calculations: [
-      { id: "port_dues", expression: `${grt} * 0.42` },
-      { id: "pilotage", expression: `round(${grt} * 0.18, 2)` },
-      { id: "total", expression: "$port_dues + $pilotage" },
+      { id: "port_dues", expression: `${grt} * 0.42`, kind: "amount" },
+      { id: "pilotage", expression: `${grt} * 0.18`, kind: "amount" },
+      { id: "total", expression: "$port_dues + $pilotage", kind: "amount" },
     ] } } };
   }
   if (lower.startsWith("[form dismissed")) return { text: "No problem. Share the voyage details whenever you are ready and I will prepare the estimate." };
