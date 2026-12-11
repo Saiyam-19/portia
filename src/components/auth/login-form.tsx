@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
+import { track } from '@/lib/analytics'
 import { Button, IconSwap } from '@/components/berthwise/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -42,12 +43,12 @@ export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
         const { error } = await authClient.signIn.email({ email, password })
         if (error) setError(error.message ?? 'Sign in failed.')
         // Reset cached Better Auth/Convex state from the previous signed-out user.
-        else window.location.assign('/dashboard')
+        else { track('user_signed_in'); window.location.assign('/dashboard') }
       } else {
         if (!basicSignup) { setError('Account creation is not enabled for this preview.'); return }
         const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0] })
         if (error) setError(error.message ?? 'Account creation failed.')
-        else window.location.assign('/dashboard')
+        else { track('user_signed_up'); window.location.assign('/dashboard') }
       }
     } catch { setError('Couldn’t connect. Please try again.') }
     finally { setLoading(false) }

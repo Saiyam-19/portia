@@ -12,6 +12,7 @@ import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import type { ChatModel } from '@/lib/chat-model'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
 import { takeDraft } from '@/lib/chat/draft'
+import { track } from '@/lib/analytics'
 import { STARTER_PROMPTS, TURN } from '@/lib/prompts'
 
 const ICONS = { calculator: Calculator, scale: Scale, list: List, ship: Ship }
@@ -25,13 +26,16 @@ export default function DashboardPage() {
   const [model, setModel] = useState<ChatModel>('model-1')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sendingRef = useRef(false)
+  const fromDraftRef = useRef(false)
   const router = useRouter()
   const createConversation = useMutation(api.conversations.create)
 
   // A question typed on the landing page waits here, ready to send with the chosen model.
   useEffect(() => {
     const draft = takeDraft()
-    if (draft) queueMicrotask(() => { setMessage(draft); textareaRef.current?.focus() })
+    if (!draft) return
+    fromDraftRef.current = true
+    queueMicrotask(() => { setMessage(draft); textareaRef.current?.focus() })
   }, [])
 
   const handleSubmit = async () => {
@@ -42,6 +46,7 @@ export default function DashboardPage() {
     setError('')
     try {
       const id = await createConversation({ modelAlias: model })
+      track('conversation_started', { model, from_landing_draft: fromDraftRef.current, attachment_count: attachments.length })
       const requestId = crypto.randomUUID()
       const fileQuery = attachments.length ? `&files=${encodeURIComponent(attachments.map(file => file.id).join(','))}` : ''
       router.push(`/dashboard/chat/${id}?q=${encodeURIComponent(text)}&model=${model}&request=${requestId}${fileQuery}`)

@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
     "/api/chat/*": agentAssets,
     "/api/libfx": agentAssets,
   },
+  // PostHog goes through our own origin, so ad blockers don't drop events and replays. The asset rules
+  // must precede the catch-all. PostHog's API paths end in "/", which Next would otherwise 308-redirect.
+  async rewrites() {
+    return [
+      { source: "/ahoy/static/:path*", destination: "https://us-assets.i.posthog.com/static/:path*" },
+      { source: "/ahoy/array/:path*", destination: "https://us-assets.i.posthog.com/array/:path*" },
+      { source: "/ahoy/:path*", destination: "https://us.i.posthog.com/:path*" },
+    ];
+  },
+  skipTrailingSlashRedirect: true,
 };
 
 export default nextConfig;
