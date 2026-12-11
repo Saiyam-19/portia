@@ -21,7 +21,7 @@ import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import { PromptRail, type RailItem } from './prompt-rail'
 import { flatten } from './work-log'
 
-export type FormField = { name: string; label: string; type: 'text' | 'number' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; required?: boolean }
+export type FormField = { name: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; value?: string; required?: boolean }
 export type FormCard = { toolCallId: string; title: string; description?: string; fields: FormField[]; response: { content: string; cancelled: boolean } | null }
 export type Segment = { kind: 'text'; content: string } | { kind: 'reasoning'; content: string } | { kind: 'tool'; id: string; tool: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard }
 type ChatItem = { id: string; role: 'user' | 'assistant'; segments: Segment[]; streaming?: boolean; interrupted?: 'cancelled' | 'error'; startedAt?: number; endedAt?: number; attachments?: ArtifactRef[] }
