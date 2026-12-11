@@ -9,7 +9,7 @@ import WorkspaceHeader from '@/components/dashboard/workspace-header'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { Markdown } from '@/components/berthwise/markdown'
 import { responseError } from '@/lib/chat/stream-client'
-import { ARTIFACT_ACCEPT, fileSize, type ArtifactRef } from '@/lib/artifacts/shared'
+import { ARTIFACT_ACCEPT, fileSize, MAX_TURN_ATTACHMENTS, type ArtifactRef } from '@/lib/artifacts/shared'
 import { FileDialog } from './file-dialog'
 import { useArtifactUpload } from './use-artifact-upload'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
@@ -34,6 +34,7 @@ export default function ArtifactsView() {
   const [editing, setEditing] = useState<ArtifactItem | null>(null)
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<ArtifactItem | null>(null)
+  const [uploadOpen, setUploadOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
 
   const chooseUpload = (id?: string) => {
@@ -70,24 +71,22 @@ export default function ArtifactsView() {
     finally { setBusyId(null) }
   }
   const canUpload = !upload.busy
+  const uploadFiles = async (chosen: File[], id?: string) => {
+    const saved = await upload.upload(chosen, id)
+    // Close once everything is ready; keep the dialog open to show what failed.
+    if (!id && chosen.length && saved.length === chosen.length) setUploadOpen(false)
+  }
 
   return <div className="flex h-full flex-col">
     <WorkspaceHeader title="Artifacts" />
-    <ScrollArea className="flex-1" viewportClassName="px-5 py-5 sm:px-8"
-      onDragOver={event => { if (event.dataTransfer.types.includes('Files') && canUpload) { event.preventDefault(); setDragging(true) } }}
-      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
-      onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragging(false); if (canUpload) void upload.upload(Array.from(event.dataTransfer.files)) } }}>
+    <ScrollArea className="flex-1" viewportClassName="px-5 py-5 sm:px-8">
       <div className="mx-auto w-full max-w-5xl">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div><h2 className="text-lg font-semibold tracking-tight text-ink">Your files</h2><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
-          <Button variant="primary" size="sm" disabled={!canUpload} onClick={() => chooseUpload()} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
+          <Button variant="primary" size="sm" disabled={!canUpload} onClick={() => { upload.setError(''); setUploadOpen(true) }} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
         </div>
-        <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void upload.upload(chosen, id); event.target.value = '' }} />
-        <div className={`mt-5 rounded-card border border-dashed px-4 py-3 text-[13px] ${dragging ? 'border-accent bg-accent-tint text-accent-ink' : 'border-line-strong text-ink-3'}`}>
-          {upload.busy ? <p role="status" className="flex items-center gap-2"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />{upload.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${upload.progress}%`}</p> : <p>Drop files here, or use Upload files. PDF, Word, Excel, text and images · up to 16 MB each.</p>}
-        </div>
-        <p className="mt-2 text-[11.5px] text-ink-3">Uploaded files and their text views can be opened by anyone with their file link.</p>
-        {(error || upload.error) && <p role="alert" className="mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
+        <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void uploadFiles(chosen, id); event.target.value = '' }} />
+        {(error || (!uploadOpen && upload.error)) && <p role="alert" className="mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
         <label className="mt-6 flex h-8 w-full max-w-sm items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline"><Search className="size-3.5" aria-hidden="true" /><input aria-label="Search artifacts" placeholder="Search files" value={search} onChange={event => setSearch(event.target.value)} maxLength={180} className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-2" /></label>
         <div className="mt-3 divide-y divide-line border-y border-line">
           {files.status === 'LoadingFirstPage' ? <p role="status" className="py-12 text-center text-[13px] text-ink-3">Loading files…</p> : files.results.length === 0 ? <div className="py-12 text-center"><FileText className="mx-auto mb-3 size-6 text-ink-3" strokeWidth={1.4} aria-hidden="true" /><h3 className="text-[13px] font-medium text-ink">{search ? 'No matching files' : 'Keep your documents close'}</h3><p className="mt-1 text-[13px] text-ink-3">{search ? 'Try a different filename.' : 'Uploaded files appear here and are available to attach in chat.'}</p></div> : files.results.map(file => <ArtifactRow key={file.id} file={file} busy={busyId === file.id || upload.busy} onPreview={() => void showPreview(file)} onRename={() => { setError(''); setEditing(file); setName(file.name) }} onReplace={() => chooseUpload(file.id)} onDelete={() => { setError(''); setDeleting(file) }} onRetry={() => void requestAction(file, 'POST')} />)}
@@ -96,6 +95,21 @@ export default function ArtifactsView() {
         {files.status === 'LoadingMore' && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading more files…</p>}
       </div>
     </ScrollArea>
+    <FileDialog open={uploadOpen} onOpenChange={open => { if (!upload.busy) setUploadOpen(open) }} title="Upload files" description="Uploaded files and their text views can be opened by anyone with their file link."
+      footer={<div className="flex items-center gap-2">
+        {upload.error ? <p role="alert" className="min-w-0 flex-1 text-xs artifact-error">{upload.error}</p> : <p className="min-w-0 flex-1 text-xs text-ink-3">Up to {MAX_TURN_ATTACHMENTS} files at a time.</p>}
+        <Button variant="ghost" size="sm" disabled={upload.busy} onClick={() => setUploadOpen(false)}>Close</Button>
+      </div>}>
+      <button type="button" disabled={!canUpload} onClick={() => chooseUpload()}
+        onDragOver={event => { if (event.dataTransfer.types.includes('Files') && canUpload) { event.preventDefault(); setDragging(true) } }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); setDragging(false); if (canUpload) void uploadFiles(Array.from(event.dataTransfer.files)) } }}
+        className={`flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-card border border-dashed px-4 py-6 text-center text-[13px] focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default ${dragging ? 'border-accent bg-accent-tint text-accent-ink' : 'border-line-strong text-ink-3 hover:bg-hover'}`}>
+        {upload.busy
+          ? <span role="status" className="flex items-center gap-2"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" />{upload.progress >= 100 ? 'Upload complete. Preparing text view…' : `Uploading… ${upload.progress}%`}</span>
+          : <><Upload className="size-5" aria-hidden="true" /><span className="font-medium text-ink">Drop files here, or click to browse</span><span className="text-[12px]">PDF, Word, Excel, text and images · up to 16 MB each</span></>}
+      </button>
+    </FileDialog>
     <FileDialog open={!!preview} onOpenChange={open => { if (!open) { previewRequest.current?.abort(); setPreview(null) } }} title={preview?.name ?? 'File preview'} description="Text view used by Berthwise. Download the original to check its layout and figures.">
       {previewLoading ? <p role="status" className="py-10 text-center text-sm text-ink-3">Loading text view…</p> : previewError ? <p role="alert" className="text-sm artifact-error">{previewError}</p> : <Markdown content={markdown} />}
       {preview && <a className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-accent-ink underline underline-offset-4" href={`/api/artifacts/${preview.id}`} target="_blank" rel="noreferrer"><Download className="size-3.5" />Open original</a>}
