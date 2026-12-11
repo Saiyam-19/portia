@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { saveDraft } from "@/lib/chat/draft";
+import { track } from "@/lib/analytics";
 import { LANDING_EXAMPLES } from "@/lib/prompts";
 import { goToApp } from "./Handoff";
 import { Icon, type IconName } from "./icons";
@@ -147,6 +148,7 @@ export function Composer() {
         // Carry the question into the app; signing in returns to /dashboard, which picks it up.
         // Attachments stay behind: the app's composer takes uploads once the user is signed in.
         saveDraft(value);
+        track("landing_prompt_submitted", { added_file_count: files.filter((f) => !SAMPLE_FILES.includes(f)).length });
         setSent(true);
         // The app has its own root layout, so this is a full page load, made under the loader cover.
         goToApp("/dashboard");

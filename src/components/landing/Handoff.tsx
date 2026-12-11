@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HANDOFF_FILL, HANDOFF_KEY } from "@/lib/handoff";
+import { track } from "@/lib/analytics";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { LogoMark } from "./Logo";
 import { getLenis } from "./SmoothScroll";
@@ -29,6 +30,7 @@ export function Handoff() {
       const link = (e.target as Element | null)?.closest<HTMLAnchorElement>(APP_LINK);
       if (!link || (link.target && link.target !== "_self")) return;
       e.preventDefault();
+      track("landing_cta_clicked", { destination: link.pathname + link.search });
       open(link.href);
     };
     // Back from the app restores this page from the bfcache with the cover still down.

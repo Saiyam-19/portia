@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
+import { resetUser } from '@/lib/analytics'
 import { GlideMenu, MenuItem, Popover, useDismiss } from './ui/popover'
 
 export function AccountMenu({ name, email }: { name: string; email: string }) {
@@ -23,6 +24,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
     try {
       const result = await authClient.signOut()
       if (result.error) throw result.error
+      resetUser()
       router.replace('/login'); router.refresh()
     } catch { setError('Sign out failed. Please try again.'); setBusy(false) }
   }
