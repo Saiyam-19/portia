@@ -1,78 +1,126 @@
-# Portia / Berthwise
+# Berthwise
 
-Maritime tariff assistant on Next.js 16, [libfx](https://fx.sh/docs) and Convex. libfx runs the agent and stores each conversation as a durable session; Convex holds accounts (Better Auth), the conversation list, a display copy of each turn, and saved memory. The app is `/dashboard`; `/chat` redirects there.
+Berthwise is a maritime port assistant for Indian ports and terminals. You ask it about port charges, berthing rules or pilotage, and it answers from the official tariffs and regulations. It works out charges with exact decimal arithmetic and cites the page each rate comes from.
 
-`/` is the marketing site, ported from the `berthwise-landing` repo (WebGPU ocean, isometric harbour, GSAP and Lenis). It has its own root layout in `src/app/(site)` so its global styles never reach the app, whose routes live under `src/app/(app)`; moving between the two is a full page load. Its components are in `src/components/landing`, and its `.wgsl` shaders are compiled at build time by the Turbopack rule in `next.config.ts`. The hero composer and the closing email form only acknowledge input locally for now.
+The marketing site is served at `/` and the app at `/dashboard`. `/chat` redirects to the app.
 
-## Local setup
+## Stack
 
-Use Node 24 (`24.x`), bun (`bun install`; `bun.lock` is the only lockfile), and the variables in [.env.example](.env.example). `PORTIA_CONVEX_DEPLOYMENT` must match both Convex URLs exactly. Next and Convex share `SITE_URL`, `PORTIA_AUTH_MODE`, `PORTIA_ENABLED` and `PORTIA_SERVER_SECRET`; Convex also needs `BETTER_AUTH_SECRET`, and `PORTIA_ALLOWED_EMAILS` in private mode.
+| Layer | What it uses |
+| --- | --- |
+| Web app | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/Radix |
+| Agent | [libfx](https://fx.sh/docs) durable sessions, a [just-bash](https://www.npmjs.com/package/just-bash) workspace for each conversation |
+| Models | OpenRouter (default) or Anthropic's API. Users only ever see "Model 1" and "Model 2" |
+| Backend | Convex: accounts (Better Auth), conversations, a display copy of each turn, memory, artifacts |
+| File storage | UploadThing |
+| Hosting | Vercel, with Vercel Workflow for durable turns |
+| Tooling | bun, Turborepo TUI, TypeScript 7, oxlint, Vitest |
 
-`bun run dev` starts Next (`dev:next`, serving `http://localhost:3001`; hostname and port are pinned so auth's trusted origin cannot drift) and Convex (`dev:convex`, pushing functions to your dev deployment) together in Turborepo's TUI. Either can still be run alone. Installs only take package versions at least 5 days old (`minimumReleaseAge` in [bunfig.toml](bunfig.toml)). On Vercel, production builds run `convex deploy --cmd 'bun run build'` (see [vercel.json](vercel.json)): the Next build runs first against the production Convex URLs, then the functions are typechecked and deployed, so a failed build deploys nothing. This needs a production `CONVEX_DEPLOY_KEY` in Vercel's Production environment; preview and development builds only build the frontend. Checks: `bun run test`, `bun run typecheck` (TypeScript 7), `bun run lint` (oxlint, configured in [.oxlintrc.json](.oxlintrc.json)), `bun run build`.
+## Getting started
 
-The model is mocked by default (`PORTIA_MODEL_MODE=mock`): a scripted OpenAI-compatible stream that exercises tools, forms, memory, prefix caching and compaction without network calls. `PORTIA_MODEL_MODE=live` runs real models and requires `LLM_ALLOW_PAID=true` plus the key of the provider `LLM_PROVIDER` names: `openrouter` (default, `OPENROUTER_API_KEY`) or `anthropic` (Claude on Anthropic's API, `ANTHROPIC_API_KEY`).
+You need Node 24 and bun. `bun.lock` is the only lockfile. Installs only take package versions that are at least 5 days old (`minimumReleaseAge` in [bunfig.toml](bunfig.toml)).
 
-## Agent
+1. Run `bun install`.
+2. Copy [.env.example](.env.example) to `.env.local` and fill it in. Convex needs some of the same values in its own environment, as the file lists at the end.
+3. Run `bun run dev:local` to use a local Convex deployment, or `bun run dev` to use your cloud dev deployment.
 
-- **Sessions.** One libfx session per conversation (`src/lib/agent`). The session log is the source of truth for model history; Convex `turns` is a projection for display, written when a turn ends. Turns stream to the browser as NDJSON public events; a reload reconnects through `/api/chat/stream`, which replays the session stream for the running turn.
-- **Durability.** Locally sessions live in `.fx/sessions` (`local()`); on Vercel they use Vercel Workflow (`vercel()`), and `/api/libfx` receives queue deliveries that continue a turn after a function stops. Its trigger is in [vercel.json](vercel.json). libfx allows one configuration per agent name in a process, so the agent is kept on `globalThis` (`src/lib/agent/server.ts`); in development a reloaded module closes the previous agent, after its running turns finish, before making its own.
-- **Tools.** `bash` runs in a per-conversation [just-bash](https://www.npmjs.com/package/just-bash) workspace with read-only tariffs under `/ports`, plus `calculate_charge_batch` (Decimal arithmetic), `search_vessels`, `get_vessel`, and `ask_user_input`. A form ends the turn; the user's answers arrive as the next prompt.
-- **Caching.** The system prompt and tool list are byte-identical for every request. Anything that varies (date, memory, form answers) is sent in a `<context>` envelope at the start of each user turn, so history is append-only and every request reuses the previous prefix. The transport adds a sticky `session_id` per conversation, sets provider preferences (no data collection; fallbacks to another provider when one fails before answering, while a warm cache keeps a conversation on its provider), adds cache breakpoints for models that need them, and records cached-token usage per turn. A provider error that arrives before any output, such as a rate limit, is returned to libfx as an HTTP error so it retries with backoff instead of failing the turn.
-- **Compaction.** With a 25k output reserve, OpenRouter's models (400k-token window) compact at about 300k tokens and Claude (planned against a 525k window of its 1M) at about 400k (`PORTIA_CONTEXT_WINDOW` lowers it). The first request after compaction writes the new, shorter prefix to the prompt cache. After compaction the next turn resends full memory and notes.
-- **Output budget.** Provider requests cap generated output at 8,192 tokens so preauthorization does not reserve 25k tokens against a small key limit. This leaves the context window, compaction reserve and cached input prefix unchanged. Native file conversions reject incomplete output and ask for a smaller file.
-- **Limits.** 24 model calls per turn, a 15-minute turn expiry, one running turn per conversation, and per-user rolling request limits.
+Both commands start Next (`http://localhost:3001`) and Convex together in Turborepo's TUI. The host and port are fixed so the auth's trusted origin can't drift.
 
-## Memory
+The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted stream that exercises tools, forms, memory, caching and compaction without any network calls. Set `PORTIA_MODEL_MODE=live` for real models. Live mode also needs `LLM_ALLOW_PAID=true` and the key for the provider that `LLM_PROVIDER` names:
 
-Memory is a set of small markdown files the agent edits with bash, not text pasted into the system prompt:
+| `LLM_PROVIDER` | Model 1 / Model 2 | Key |
+| --- | --- | --- |
+| `openrouter` (default) | GPT-6.1 Terra / DeepSeek V4.1 Flash | `OPENROUTER_API_KEY` |
+| `anthropic` | Claude Opus 5.5 / Claude Sonnet 5.5 | `ANTHROPIC_API_KEY` |
 
-- `/memories/*.md` (at most one folder level) is shared across the user's conversations and changes only when the user asks. 32 files, 4 KiB each, 32 KiB in total.
-- `/notes/current.md` holds the conversation's working notes and survives compaction.
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `bun run dev:local` | Next and a local Convex deployment |
+| `bun run dev` | Next and your cloud Convex dev deployment |
+| `bun run typecheck` | TypeScript |
+| `bun run lint` | oxlint ([.oxlintrc.json](.oxlintrc.json)) |
+| `bun run test` | Vitest |
+| `bun run build` | Production build |
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/app/(site)` | Marketing site, with its own root layout |
+| `src/app/(app)` | The app: login, dashboard, chats, artifacts |
+| `src/app/api` | Chat, streaming, cancel, libfx queue, uploads, auth |
+| `src/lib/agent` | Agent, models, transport, bash workspace |
+| `src/lib/maritime` | Charge calculator, vessel lookup, port document loader |
+| `src/lib/artifacts` | Upload conversion and storage |
+| `src/lib/prompts.ts` | Every model prompt and starter question |
+| `src/components/landing` | Landing page, including the animated harbour |
+| `src/components/chat`, `dashboard`, `berthwise` | Chat workspace: messages, forms, composer, sidebar |
+| `convex/` | Schema, functions, auth, rate limits |
+| `data/ports/` | Official port documents, one folder per terminal |
+| `scripts/ports/` | Tools for checking port documents against their PDFs |
+| `docs/` | Project documentation |
+| `tests/` | Vitest suites |
+
+## How it works
+
+### Agent
+
+- **Sessions.** Each conversation is one libfx session (`src/lib/agent`). The session log is the source of truth for model history. Convex `turns` is a copy for display, written when a turn ends. Turns stream to the browser as NDJSON. After a reload, `/api/chat/stream` reconnects by replaying the running turn.
+- **Durability.** Locally, sessions live in `.fx/sessions`. On Vercel they run on Vercel Workflow, and `/api/libfx` takes the queue deliveries that continue a turn after a function stops ([vercel.json](vercel.json)). libfx allows one configuration per agent name in a process, so the agent is kept on `globalThis` (`src/lib/agent/server.ts`).
+- **Tools.** The tools are:
+  - `bash`, which runs in a workspace for the conversation with the port documents mounted read-only under `/ports`
+  - `calculate_charge_batch`, for decimal arithmetic
+  - `search_vessels` and `get_vessel`
+  - `ask_user_input`, which shows a form and ends the turn; the answers arrive as the next prompt
+- **Caching.** The system prompt and the tool list are identical on every request. Anything that varies (the date, memory, form answers, attachments) goes in a `<context>` block at the start of each user turn. History is therefore append-only, and every request reuses the cached prefix. The transport also handles these:
+  - It keeps each conversation on one provider while its cache is warm.
+  - It turns off provider data collection.
+  - It adds cache breakpoints where a model needs them.
+  - It records cached-token usage.
+  - An error that comes back before any output is returned as an HTTP error, so libfx retries it.
+- **Limits.** Each turn allows at most 24 model calls and expires after 15 minutes. A conversation can run one turn at a time, and each user has rolling request limits. Output is capped at 8,192 tokens per request. Compaction runs at about 300k tokens on OpenRouter and about 400k on Anthropic (`PORTIA_CONTEXT_WINDOW` lowers this). After compaction, the next turn sends memory and notes again in full.
+
+### Port documents
+
+`data/ports/<terminal>/` holds each terminal's official tariffs and regulations: the original PDF, a Markdown transcription made by hand, and the meaningful images from the PDF. The agent reads the Markdown and cites its `<!-- page N -->` markers. `src/lib/maritime/ports.ts` pins every mounted file by SHA-256. `scripts/ports/verify.ts` checks every number against the PDF's text layer.
+
+Where two documents overlap, the newer one applies. See [docs/codebase/port-documents.md](docs/codebase/port-documents.md) for the conventions, how overlaps are reconciled, and which terminals are still waiting for their original PDFs. The documents are reference schedules, not live tariff feeds.
+
+### Memory
+
+Memory is a set of small Markdown files that the agent edits with bash. It is not pasted into the system prompt.
+
+- `/memories/*.md` is shared across a user's conversations, and it only changes when the user asks. The limits are 32 files, 4 KiB each and 32 KiB in total.
+- `/notes/current.md` holds a conversation's working notes and survives compaction.
 - `/work` and `/tmp` are scratch space.
 
-After each bash call the workspace diffs `/memories` and `/notes` and commits them to Convex with a version check, so concurrent conversations cannot overwrite each other; a rejected write is rolled back and reported to the model. Each conversation records which memory version it has seen, so a turn carries a full snapshot, only what changed, or nothing. Memory has no UI; to change or clear it, the user asks Berthwise.
+After each bash call, changes to `/memories` and `/notes` are committed to Convex with a version check, so concurrent conversations can't overwrite each other. A turn carries a full snapshot, only what changed, or nothing. There's no UI for memory: to change or clear it, the user asks Berthwise.
 
-## Authentication and boundaries
+### Attachments and artifacts
 
-`PORTIA_AUTH_MODE=basic` allows fresh email/password signup (passwords of 8–128 characters, no email verification or recovery); `private` restricts accounts to `PORTIA_ALLOWED_EMAILS`. The session cookie prefix remains `portia-migration` for compatibility. Browsers only ever see Model 1 and Model 2, never provider model identifiers. The agent's Convex functions require the server secret; user functions require a live owner session. libfx has no session-delete API, so deleting a conversation removes its Convex records and drops the reference to its session.
+Users upload files from the composer (paperclip, drag and drop, or paste) or from `/dashboard/artifacts`. On that page they can preview, download, rename, replace and delete their files, and attach them to other chats. Only files attached to a conversation are mounted in it, as read-only `/files/<artifact-id>.md`.
 
-Tariff references in `data/ports` are historical documents, not live tariff feeds.
+- **Accepted types.** PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG, JPEG, WebP and GIF.
+- **Limits.** 16 MB per file, 4 files per message, 20 per conversation, 256 KB per text view, and 100 PDF pages (10 for scanned PDFs). Upload batches have their own rolling limit (`PORTIA_UPLOADS_PER_MINUTE` and `_PER_HOUR`, 10 and 60 by default).
+- **Conversion.** Text PDFs, Word files (keeping headings, lists and tables) and Excel files are converted locally. Images and scanned pages each go through one bounded Model 1 call. If a replacement fails to convert, the previous version stays in use.
+- **Storage.** Files are public-by-link UploadThing objects: anyone with a file's URL can read it without logging in. The upload UI says so before use. Convex stores ownership, status and revisions. Set `UPLOADTHING_TOKEN` on the Next server only, never as a `NEXT_PUBLIC_` variable.
+- **Safety.** Chat answers show images as links and never load them, so a prompt injection can't leak data through an image URL. Deleting an artifact removes future access to it, but text that is already in a chat stays there.
 
-## Attachments and Artifacts
+### Authentication
 
-Users upload from the chat's paperclip, drag/drop or paste, or from
-`/dashboard/artifacts`. The Artifacts page lists, previews, downloads, renames,
-replaces and deletes their files. Saved files can be attached to another chat.
-Uploads belong to the signed-in account; only files attached to a conversation
-are mounted there, as read-only `/files/<artifact-id>.md`. Original files and
-their Markdown copies are public-by-link UploadThing objects; Convex stores ownership,
-status, revisions and turn references. No file contents enter saved memory.
+Accounts use email and password through Better Auth on Convex. Passwords are 8 to 128 characters, with no email verification or recovery. There are two modes:
 
-Setup: create an UploadThing Free app with its default public-read access and
-set `UPLOADTHING_TOKEN` in the Next server's `.env.local` and deployment environment.
-Never use a `NEXT_PUBLIC_` variable. Public-by-link storage was explicitly chosen
-for this release: anyone holding an original or text-view URL can read it without
-logging in. App authentication protects management and attachment selection, not
-the object URL. The upload UI discloses this before use. Deploy the new
-Convex functions/schema with the frontend using the existing deployment flow.
+- `PORTIA_AUTH_MODE=basic` lets anyone sign up.
+- `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`.
 
-PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG/JPEG/WebP/GIF
-are accepted. Limits: 16 MB per original, four files per message, twenty files per
-conversation, 256 KB per Markdown copy, one hundred PDF pages (ten for scanned PDFs,
-which go through one bounded model call). Text PDFs, Word (keeping headings, lists and tables) and
-Excel are extracted locally; blank pages stay local, and only pages that paint images
-send a PDF to model conversion. Text files must be UTF-8. Images and scanned PDFs need the existing
-live model configuration: one bounded Model 1 call converts images/scans.
-The two chat models and agent loop are unchanged. A replacement that fails to convert
-keeps the previous ready version in use and shows the error. Upload batches have their
-own rolling limit (`PORTIA_UPLOADS_PER_MINUTE`/`_PER_HOUR`, default 10/60), separate from
-new chats. If an attached file cannot be downloaded, the agent's commands still run and
-the file is reported as unavailable. Chat answers show images as links and never load them,
-so a prompt injection cannot leak data through an image URL. Errors remain visible with Retry/Replace;
-partial model output is never marked ready. No paid inference is used in tests.
+The agent's Convex functions require `PORTIA_SERVER_SECRET`, and user functions require a live session from the owner. Browsers never see provider model names.
 
-Attachment changes append stable ids, paths and revisions to new user turns.
-The system prompt and tools stay fixed; complete documents and temporary signed
-URLs are not repeatedly inserted into model history. Before a bash command the
-workspace refreshes changed/deleted mounts. Deleting an artifact removes future
-file access and its storage objects; text already in chat/session history stays.
+## Deployment
+
+Vercel runs `convex deploy --cmd 'bun run build'` for production ([vercel.json](vercel.json)). The Next build runs first against the production Convex URLs, and then the Convex functions are typechecked and deployed, so a failed build deploys nothing. This needs a production `CONVEX_DEPLOY_KEY` in Vercel. Preview and development builds only build the frontend.
+
+## Legacy names
+
+The project was first called Portia, and some names still use it: the `PORTIA_*` environment variables, the `portia-migration` session cookie prefix, the npm package name and the Vercel project. They stay as they are because renaming them means changing every deployment's environment at the same time, and the cookie change would sign everyone out.
