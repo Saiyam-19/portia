@@ -1080,8 +1080,8 @@ html::-webkit-scrollbar {
 }
 .cta-card {
   position: relative;
+  /* no max-width: the section's padding is the gutter, so the card always lines up with the footer */
   width: 100%;
-  max-width: 2056px;
   aspect-ratio: 362 / 463;
   max-height: 465px;
   overflow: clip;
