@@ -55,8 +55,7 @@ function scriptForUser(message: Message): Reply {
   const text = userText(message);
   const lower = words(text);
   if (lower.startsWith("[form response")) {
-    const numbers = [...text.matchAll(/:\s*(\d+(?:\.\d+)?)\s*$/gm)].map(match => match[1]);
-    const grt = numbers[0] ?? "25000";
+    const grt = text.match(/\(GRT\):\s*(\d+(?:\.\d+)?)\s*$/m)?.[1] ?? "25000";
     return { tool: { name: "calculate_charge_batch", arguments: { calculations: [
       { id: "port_dues", expression: `${grt} * 0.42`, kind: "amount" },
       { id: "pilotage", expression: `${grt} * 0.18`, kind: "amount" },
@@ -77,10 +76,12 @@ function scriptForUser(message: Message): Reply {
       title: "Voyage particulars",
       description: "A few details I need before reading the tariff.",
       fields: [
-        { name: "vessel", label: "Vessel name", type: "text", required: true },
-        { name: "grt", label: "Gross tonnage", type: "number", unit: "GRT", required: true },
-        { name: "trade", label: "Trade", type: "radio", options: ["Foreign", "Coastal"], required: true },
-        { name: "stay", label: "Berth stay", type: "number", unit: "hours", required: false },
+        { name: "vessel", label: "Vessel name or IMO", type: "text", required: true, hint: "Identifies the vessel so its particulars can be looked up." },
+        { name: "status", label: "Vessel status", type: "select", options: ["Scheduled to arrive", "At anchorage", "At berth", "Sailed"], value: "Scheduled to arrive", required: true, hint: "Shows which charges are already incurred and which are still ahead." },
+        { name: "grt", label: "Gross tonnage", type: "number", unit: "GRT", required: true, hint: "Port dues, pilotage and berth hire are charged per GRT." },
+        { name: "trade", label: "Trade", type: "radio", options: ["Foreign-going", "Coastal"], value: "Foreign-going", required: true, hint: "Coastal vessels pay a separate, lower schedule." },
+        { name: "arrival", label: "Arrival date", type: "date", required: false, hint: "Picks the tariff edition in force on that date." },
+        { name: "stay", label: "Expected time at berth", type: "number", unit: "hours", value: "48", required: false, hint: "Berth hire is charged by the hour." },
       ],
     } } };
   }

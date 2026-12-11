@@ -4,36 +4,35 @@ import { MAX_TURN_ATTACHMENTS } from "../artifacts/shared";
 export const modelAliasSchema = z.enum(["model-1", "model-2"]);
 export type ModelAlias = z.infer<typeof modelAliasSchema>;
 
-const formFieldProperties = {
+/** One flat object rather than a union per type: the schema is sent with every request, so it stays small. */
+export const formFieldSchema = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/i),
   label: z.string().min(1).max(160),
+  type: z.enum(["text", "number", "date", "select", "radio", "textarea"]).describe("select: a dropdown of options. radio: 2-3 short options. date: YYYY-MM-DD."),
+  options: z.array(z.string().min(1).max(120)).min(2).max(30).optional().describe("Choices for select or radio."),
   placeholder: z.string().max(160).optional(),
   unit: z.string().max(40).optional(),
   required: z.boolean(),
-  hint: z.string().max(240).optional(),
-};
+  hint: z.string().min(1).max(240).describe("Why you ask: the charge or rule it decides."),
+  value: z.string().max(2_000).optional().describe("Suggested answer the user can edit."),
+}).strict();
 
-export const formFieldSchema = z.union([
-  z.object({ ...formFieldProperties, type: z.literal("text") }).strict(),
-  z.object({ ...formFieldProperties, type: z.literal("number") }).strict(),
-  z.object({ ...formFieldProperties, type: z.literal("textarea") }).strict(),
-  z.object({
-    ...formFieldProperties,
-    type: z.literal("radio"),
-    options: z.array(z.string().min(1).max(120)).min(2).max(10),
-  }).strict(),
-]);
+const choiceTypes = new Set(["select", "radio"]);
 
 /** What `ask_user_input` accepts from the model. */
 export const formInputSchema = z.object({
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
-  fields: z.array(formFieldSchema).min(1).max(8),
+  fields: z.array(formFieldSchema).min(1).max(12),
 }).strict().superRefine((form, context) => {
   const names = new Set<string>();
+  const issue = (message: string) => context.addIssue({ code: "custom", message });
   for (const field of form.fields) {
-    if (names.has(field.name)) context.addIssue({ code: "custom", message: "Field names must be unique." });
+    if (names.has(field.name)) issue("Field names must be unique.");
     names.add(field.name);
+    if (choiceTypes.has(field.type) !== Boolean(field.options)) issue(`'${field.name}' needs options only when its type is select or radio.`);
+    if (field.type === "radio" && field.options && field.options.length > 3) issue(`'${field.name}' has more than 3 options: use select.`);
+    if (field.options && field.value !== undefined && !field.options.includes(field.value)) issue(`The value of '${field.name}' must be one of its options.`);
   }
 });
 

@@ -18,12 +18,13 @@ export const vTurnStatus = v.union(
 export const vFormField = v.object({
   name: v.string(),
   label: v.string(),
-  type: v.union(v.literal("text"), v.literal("number"), v.literal("radio"), v.literal("textarea")),
+  type: v.union(v.literal("text"), v.literal("number"), v.literal("date"), v.literal("select"), v.literal("radio"), v.literal("textarea")),
   placeholder: v.optional(v.string()),
   options: v.optional(v.array(v.string())),
   unit: v.optional(v.string()),
   required: v.boolean(),
   hint: v.optional(v.string()),
+  value: v.optional(v.string()),
 });
 export const vForm = v.object({
   toolCallId: v.string(),
