@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
-import { ArrowDown, Loader2, Trash2 } from 'lucide-react'
+import { usePaginatedQuery, useQuery } from 'convex/react'
+import { ArrowDown, Loader2 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
-import type { Id } from '../../../convex/_generated/dataModel'
 import type { ChatRequest, PublicEvent, TurnDetails } from '@/lib/chat/contracts'
 import { readEvents, responseError } from '@/lib/chat/stream-client'
 import type { ChatModel } from '@/lib/chat-model'
@@ -86,15 +85,12 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const router = useRouter()
   const conversation = useQuery(api.conversations.get, { conversationId })
   const history = usePaginatedQuery(api.conversations.turns, conversation ? { conversationId: conversation.id } : 'skip', { initialNumItems: 20 })
-  const removeConversation = useMutation(api.conversations.remove)
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<ArtifactRef[]>([])
   // A conversation keeps the model it was created with: switching would restart its prompt cache.
   const model = conversation?.modelAlias ?? initialModel
   const [streamed, setLive] = useState<Live | null>(null)
   const [localError, setLocalError] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [showScrollDown, setShowScrollDown] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -216,16 +212,6 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     } catch { setLocalError('Couldn’t stop the response. Please try again.') }
   }
 
-  const remove = async () => {
-    if (!conversation || deleting) return
-    setDeleting(true)
-    try {
-      if (running) await stopRun()
-      await removeConversation({ conversationId: conversation.id as Id<'conversations'> })
-      router.replace('/dashboard')
-    } catch { setLocalError('Couldn’t delete this conversation. Please try again.'); setDeleting(false) }
-  }
-
   // Assemble the transcript: stored turns, with the streaming turn's live copy standing in for its stored one.
   const responses = new Map(turns.flatMap(turn => turn.formResponse ? [[turn.formResponse.toolCallId, turn.formResponse] as const] : []))
   const withResponses = (segments: Segment[]) => segments.map(segment => {
@@ -275,8 +261,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const error = localError || turnError || (!running && lastTurn?.status === 'cancelled' ? 'Response stopped. Partial work is not a completed estimate.' : '')
   const awaitingForm = Boolean(conversation?.pendingForm) && !running
   return (
-    <ChatWorkspace title={conversation?.title ?? 'Conversation'} attachments={attachments} setAttachments={setAttachments} disabled={running || !ready || !conversation}
-      actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" /></Button>}>
+    <ChatWorkspace title={conversation?.title ?? 'Conversation'} attachments={attachments} setAttachments={setAttachments} disabled={running || !ready || !conversation}>
       {conversation === null ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground"><p>Conversation not found or unavailable to this account.</p><Button size="sm" onClick={() => router.replace('/dashboard')}>New conversation</Button></div> : !ready ? <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading conversation…</div> : <>
         {/* Ignore scroll events caused by the transcript shrinking. */}
         <div className="relative flex min-h-0 flex-1 flex-col" onWheel={markUserScroll} onTouchMove={markUserScroll} onKeyDown={markUserScroll} onPointerDown={markUserScroll}>
@@ -314,7 +299,6 @@ export default function ChatView({ conversationId, initialMessage, initialReques
             {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.</div>}
             <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
             <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-3">Confirm estimates with the port authority before invoicing.</p>
-            {confirmDelete && <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span>Delete this conversation and its messages?</span><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Deleting…' : 'Delete'}</Button><Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep conversation</Button></div>}
           </div>
         </div>
       </>}
