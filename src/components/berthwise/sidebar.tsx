@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Check, Files, PanelLeft, Pencil, Search, SquarePen, Trash2, X } from 'lucide-react'
+import { Check, PanelLeft, Pencil, Search, SquarePen, Trash2, X } from 'lucide-react'
 export type Conversation = { id: string; title: string; updatedAt: number; pinned?: boolean }
 import { cn } from '@/lib/utils'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
@@ -152,8 +152,6 @@ export function Sidebar({
   account,
   footer,
   loading,
-  onArtifacts,
-  artifactsActive,
 }: {
   account: React.ReactNode
   footer?: React.ReactNode
@@ -167,8 +165,6 @@ export function Sidebar({
   onNew: () => void
   onCollapse: () => void
   searchRef: React.RefObject<HTMLInputElement | null>
-  onArtifacts?: () => void
-  artifactsActive?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [now] = useState(() => Date.now())
@@ -191,34 +187,31 @@ export function Sidebar({
         </Tooltip>
       </div>
 
-      <div className="flex flex-col gap-1 px-2.5 pt-1 pb-2">
-        {onArtifacts && <Button variant="ghost" size="sm" className={`w-full justify-start ${artifactsActive ? 'bg-hover-2 text-ink' : ''}`} leading={<Files strokeWidth={1.9} />} onClick={onArtifacts} aria-current={artifactsActive ? 'page' : undefined}>Artifacts</Button>}
-        <div className="flex items-center gap-1">
-          <label className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control px-2.5 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
-            <Search className="size-3.5 shrink-0" strokeWidth={2} />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
-              placeholder="Search chats"
-              aria-label="Search chats"
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
-            />
-            {query ? (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-ink-3 hover:text-ink">
-                <X className="size-3.5" strokeWidth={2} />
-              </button>
-            ) : (
-              <span className="text-[10.5px]">Ctrl K</span>
-            )}
-          </label>
-          <Tooltip label="New chat" kbd={['Ctrl', '⇧', 'O']} side="bottom" align="end">
-            <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={onNew}>
-              <SquarePen strokeWidth={1.9} />
-            </Button>
-          </Tooltip>
-        </div>
+      <div className="flex items-center gap-1 pt-1 pr-3.5 pb-2 pl-2.5">
+        <label className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control pr-2.5 pl-2 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
+          <Search className="size-3.5 shrink-0" strokeWidth={2} />
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
+            placeholder="Search chats"
+            aria-label="Search chats"
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
+          />
+          {query ? (
+            <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-ink-3 hover:text-ink">
+              <X className="size-3.5" strokeWidth={2} />
+            </button>
+          ) : (
+            <span className="text-[10.5px]">Ctrl K</span>
+          )}
+        </label>
+        <Tooltip label="New chat" kbd={['Ctrl', '⇧', 'O']} side="bottom" align="end">
+          <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={onNew}>
+            <SquarePen strokeWidth={1.9} />
+          </Button>
+        </Tooltip>
       </div>
 
       <ScrollArea className="flex-1" viewportClassName="fade-bottom px-2.5 pb-6">
