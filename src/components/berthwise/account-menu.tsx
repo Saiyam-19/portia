@@ -3,12 +3,12 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { ChevronsUpDown, Files, LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { resetUser } from '@/lib/analytics'
 import { GlideMenu, MenuItem, Popover, useDismiss } from './ui/popover'
 
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+export function AccountMenu({ name, email, onFiles }: { name: string; email: string; onFiles?: () => void }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -32,6 +32,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
     <Popover open={open} origin="bottom-left" className="right-0 bottom-[calc(100%+6px)] left-0">
       <div className="px-2.5 pt-1.5 pb-2"><p className="truncate text-[12.5px] font-semibold text-ink">{display}</p><p className="truncate text-[11.5px] text-ink-3">{email}</p></div>
       <div className="mb-1 h-px bg-line" />
+      {onFiles && <><GlideMenu><MenuItem icon={<Files />} onSelect={() => { setOpen(false); onFiles() }}>Files</MenuItem></GlideMenu><div className="mx-2 my-1 h-px bg-line" /></>}
       <p className="px-2.5 py-1 text-[11px] font-medium text-ink-3">Appearance</p>
       <GlideMenu>{([{ value: 'system', label: 'System', icon: Monitor }, { value: 'light', label: 'Light', icon: Sun }, { value: 'dark', label: 'Dark', icon: Moon }] as const).map(option => <MenuItem key={option.value} icon={<option.icon />} onSelect={() => setTheme(option.value)} selected={theme === option.value}>{option.label}</MenuItem>)}
         <div className="mx-2 my-1 h-px bg-line" />

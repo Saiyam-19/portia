@@ -60,8 +60,7 @@ export default function Sidebar({ email, name }: { email: string; name: string }
       onDelete={chat => { setDeleteError(''); setPendingDelete(chat) }}
       onNew={() => navigate('/dashboard')} onCollapse={() => isMobile ? setOpenMobile(false) : toggleSidebar()}
       searchRef={search}
-      onArtifacts={() => navigate('/dashboard/artifacts')} artifactsActive={pathname === '/dashboard/artifacts'}
-      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} />}
+      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} onFiles={() => navigate('/dashboard/artifacts')} />}
       footer={<>
         {history.status === 'CanLoadMore' && <Button variant="ghost" size="sm" onClick={() => history.loadMore(30)}>Load more chats</Button>}
         {history.status === 'LoadingMore' && <p role="status" className="px-2 py-3 text-xs text-ink-3">Loading more…</p>}

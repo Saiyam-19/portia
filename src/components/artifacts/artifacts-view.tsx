@@ -127,18 +127,18 @@ export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close:
         <Tooltip label="Upload files" side="bottom">
           <Button variant="ghost" size="icon-sm" aria-label="Upload files" disabled={!canUpload} onClick={openUpload}>{upload.busy ? <Loader2 className="animate-spin" /> : <Upload />}</Button>
         </Tooltip>
-        <Tooltip label="Open Artifacts" side="bottom"><Link href="/dashboard/artifacts" aria-label="Open Artifacts" className="grid size-7 place-items-center rounded-control text-ink-2 hover:bg-hover-2"><Maximize2 className="size-3.5" /></Link></Tooltip>
+        <Tooltip label="Open files page" side="bottom"><Link href="/dashboard/artifacts" aria-label="Open files page" className="grid size-7 place-items-center rounded-control text-ink-2 hover:bg-hover-2"><Maximize2 className="size-3.5" /></Link></Tooltip>
         <Tooltip label="Close files" side="bottom" align="end"><Button variant="ghost" size="icon-sm" aria-label="Close files" onClick={panel.close}><PanelRight strokeWidth={1.8} /></Button></Tooltip>
       </header>
       <div className="px-3 pt-1 pb-2">{searchField}</div>
-    </> : <WorkspaceHeader title="Artifacts" />}
+    </> : <WorkspaceHeader />}
     <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void uploadFiles(chosen, id); event.target.value = '' }} />
         {(error || (!uploadOpen && upload.error)) && <p role="alert" className="mx-3 mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
     <ScrollArea className="flex-1" viewportClassName={panel ? 'px-2 pb-5' : 'px-5 py-5 sm:px-8'}>
       <div className="mx-auto w-full max-w-5xl">
         {!panel && <>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h2 className="text-lg font-semibold tracking-tight text-ink">Your files</h2><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
+            <div><h1 className="text-lg font-semibold tracking-tight text-ink">Your files</h1><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
             <Button variant="primary" size="sm" disabled={!canUpload} onClick={openUpload} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
           </div>
           <div className="mt-6">{searchField}</div>
