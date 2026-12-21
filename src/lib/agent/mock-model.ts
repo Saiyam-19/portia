@@ -79,6 +79,8 @@ function scriptForUser(message: Message): Reply {
         { name: "vessel", label: "Vessel name or IMO", type: "text", required: true, hint: "Identifies the vessel so its particulars can be looked up." },
         { name: "status", label: "Vessel status", type: "select", options: ["Scheduled to arrive", "At anchorage", "At berth", "Sailed"], value: "Scheduled to arrive", required: true, hint: "Shows which charges are already incurred and which are still ahead." },
         { name: "grt", label: "Gross tonnage", type: "number", unit: "GRT", required: true, hint: "Port dues, pilotage and berth hire are charged per GRT." },
+        { name: "cargo_type", label: "Cargo type", type: "select", options: ["Dry bulk", "Liquid bulk", "Gas", "Containers", "Breakbulk / general cargo", "Ro-Ro", "Other", "No cargo"], required: true, hint: "Determines which cargo handling rates apply." },
+        { name: "cargo_quantity", label: "Cargo quantity", type: "text", placeholder: "Amount and unit, e.g. 500 TEU", required: false, hint: "Sets the basis for handling charges on cargo calls." },
         { name: "trade", label: "Trade", type: "radio", options: ["Foreign-going", "Coastal"], value: "Foreign-going", required: true, hint: "Coastal vessels pay a separate, lower schedule." },
         { name: "arrival", label: "Arrival date", type: "date", required: false, hint: "Picks the tariff edition in force on that date." },
         { name: "stay", label: "Expected time at berth", type: "number", unit: "hours", value: "48", required: false, hint: "Berth hire is charged by the hour." },
@@ -117,6 +119,7 @@ function scriptAfterTools(messages: Message[]): Reply {
       return { text: `The calculation failed: ${first.output.slice(0, 200)}` };
     }
   }
+  if (first?.name === "get_vessel" && first.output.startsWith("{")) return { text: "Here are the available vessel particulars." };
   const body = results.map(result => `**${result.name}**\n\n\`\`\`\n${result.output.slice(0, 600)}\n\`\`\``).join("\n\n");
   return { text: `Here is what the tools returned:\n\n${body}` };
 }

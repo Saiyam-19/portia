@@ -6,7 +6,7 @@ import { conversationNotes, memoryFiles, memoryHead, seenAfterWrite } from "./li
 import { hasServerSecret, portiaEnabled } from "./lib/gate";
 import { contentHash, memorySetError, notesError } from "./lib/memory";
 import { vForm, vMemoryFile, vSegment, vUsage } from "./validators";
-import { vArtifactRef } from './validators';
+import { vArtifactRef, vChatSource, vVesselDetails } from './validators';
 import { artifactRef, conversationArtifacts } from './lib/artifacts';
 
 /**
@@ -31,6 +31,30 @@ export const attachSession = mutation({
     const turn = await ctx.db.get(args.turnId);
     const conversation = turn && await ctx.db.get(turn.conversationId);
     if (conversation && !conversation.fxSessionId) await ctx.db.patch(conversation._id, { fxSessionId: args.fxSessionId });
+    return null;
+  },
+});
+
+/** libfx truncates tool_end previews. Publish only display data while the tool has the full result. */
+export const recordDetails = mutation({
+  args: {
+    secret: v.string(), turnId: v.id("turns"), sources: v.array(vChatSource), vessel: v.optional(vVesselDetails),
+  },
+  returns: v.null(),
+  handler: async (ctx, { secret, turnId, sources, vessel }) => {
+    requireServer(secret);
+    const turn = await ctx.db.get(turnId);
+    if (turn?.status !== "running") return null;
+    const details = turn.details ?? { sources: [], vessels: [] };
+    const unique = new Map([...details.sources, ...sources].map(source => [source.url ?? `${source.kind}:${source.title}`, source]));
+    if (unique.size === details.sources.length && !vessel) return null;
+    details.sources = [...unique.values()];
+    if (vessel) {
+      const key = (item: typeof vessel) => item.fields.find(field => field.label === "IMO")?.value ?? item.name;
+      details.vessels = details.vessels.filter(item => key(item) !== key(vessel));
+      details.vessels.push(vessel);
+    }
+    await ctx.db.patch(turnId, { details });
     return null;
   },
 });

@@ -195,7 +195,7 @@ export class BerthwiseAgent {
   async start(claim: Claim): Promise<ReadableStream<Uint8Array>> {
     const sessionId = claim.fxSessionId ?? await this.fx.newSessionId();
     if (!claim.fxSessionId) await this.store.attachSession(claim.turnId, sessionId);
-    const scope: ToolScope = { ownerId: claim.ownerId, conversationId: claim.conversationId };
+    const scope: ToolScope = { turnId: claim.turnId, ownerId: claim.ownerId, conversationId: claim.conversationId };
     const session = this.fx.session(sessionId, { model: this.modelIds[claim.modelAlias], context: scope });
     const input = buildTurnInput({
       today: portDate(),

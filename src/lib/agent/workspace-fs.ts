@@ -88,9 +88,16 @@ export class WorkspaceFileSystem implements IFileSystem {
     this.capacity([path]);
   }
 
-  readFile: IFileSystem["readFile"] = (...args) => this.inner.readFile(...args);
-  readFileBytes: NonNullable<IFileSystem["readFileBytes"]> = path => this.inner.readFileBytes(path);
-  readFileBuffer: IFileSystem["readFileBuffer"] = async path => (await this.inner.readFileBuffer(path)).slice();
+  /** Track successful reads, including glob expansion and relative paths, never directory listings. */
+  readonly reads = new Set<string>();
+  private async track<T>(path: string, read: Promise<T>) {
+    const content = await read;
+    if (content && (!(content instanceof Uint8Array) || content.length)) this.reads.add(this.inner.resolvePath("/", path));
+    return content;
+  }
+  readFile: IFileSystem["readFile"] = (...args) => this.track(args[0], this.inner.readFile(...args));
+  readFileBytes: NonNullable<IFileSystem["readFileBytes"]> = path => this.track(path, this.inner.readFileBytes(path));
+  readFileBuffer: IFileSystem["readFileBuffer"] = async path => (await this.track(path, this.inner.readFileBuffer(path))).slice();
   exists: IFileSystem["exists"] = path => this.inner.exists(path);
   stat: IFileSystem["stat"] = path => this.inner.stat(path);
   lstat: IFileSystem["lstat"] = path => this.inner.lstat(path);

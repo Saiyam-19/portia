@@ -1,3 +1,4 @@
+import type { ChatSource, TurnDetails, VesselDetails } from "../../src/lib/chat/contracts";
 import { contentHash, memorySetError } from "../../convex/lib/memory";
 import type { AgentStore, FinishedTurn, WorkspaceCommit } from "../../src/lib/agent/store";
 
@@ -11,8 +12,15 @@ export class FakeStore implements AgentStore {
   finished: FinishedTurn[] = [];
   compacted: string[] = [];
   commits: WorkspaceCommit[] = [];
+  details = new Map<string, TurnDetails>();
 
   async attachSession(turnId: string, fxSessionId: string) { this.sessions.set(turnId, fxSessionId); }
+  async recordDetails(turnId: string, sources: ChatSource[], vessel?: VesselDetails) {
+    const details = this.details.get(turnId) ?? { sources: [], vessels: [] };
+    details.sources.push(...sources);
+    if (vessel) details.vessels.push(vessel);
+    this.details.set(turnId, details);
+  }
   async finishTurn(turn: FinishedTurn) {
     if (this.finished.some(item => item.turnId === turn.turnId)) return;
     this.finished.push(turn);

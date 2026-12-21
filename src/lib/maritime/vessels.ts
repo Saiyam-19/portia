@@ -1,4 +1,5 @@
 import "server-only";
+import type { VesselDetails } from "../chat/contracts";
 
 const VESSEL_BASE = "https://api.vesselapi.com";
 const MANUAL_FALLBACK = "Vessel lookup is not configured. Ask the user for vessel particulars (GRT, DWT, LOA and draught).";
@@ -13,10 +14,34 @@ function display(value: unknown, fallback = "Unknown"): string {
   return String(value).slice(0, MAX_FIELD_CHARS);
 }
 
-function numberDisplay(value: unknown): string {
-  return typeof value === "number" && Number.isFinite(value)
-    ? value.toLocaleString("en-US")
-    : "Unknown";
+/** Send the same bounded, labelled particulars to the model and the chat card. */
+function particulars(vessel: Record<string, unknown>): VesselDetails {
+  const fields: VesselDetails["fields"] = [];
+  function add(label: string, raw: unknown, unit = "") {
+    const value = typeof raw === "number" && Number.isFinite(raw)
+      ? raw.toLocaleString("en-US", { useGrouping: label !== "IMO" && label !== "MMSI" && label !== "Built" })
+      : typeof raw === "string" ? raw.trim().slice(0, MAX_FIELD_CHARS) : "";
+    if (value) fields.push({ label, value: unit ? `${value} ${unit}` : value });
+  }
+  add("IMO", vessel.imo);
+  add("Type", vessel.vessel_type);
+  add("Flag", vessel.country ?? vessel.country_code);
+  add("Gross tonnage", vessel.gross_tonnage, "GT");
+  add("Net tonnage", vessel.net_tonnage, "NT");
+  add("Deadweight", vessel.deadweight_tonnage, "t");
+  add("Length", vessel.length, display(vessel.length_unit, ""));
+  add("Breadth", vessel.breadth, display(vessel.breadth_unit, ""));
+  add("Average draught", vessel.draught_calculated_avg, "m");
+  add("Max observed draught", vessel.draught_observed_max, "m");
+  add("MMSI", vessel.mmsi);
+  add("Call sign", vessel.call_sign);
+  add("Built", vessel.year_built);
+  add("Status", vessel.operating_status);
+  add("Class society", vessel.class_society);
+  add("Home port", vessel.home_port);
+  add("Owner", vessel.owner_name);
+  add("Manager", vessel.manager_name);
+  return { name: display(vessel.name, "Unknown vessel"), fields };
 }
 
 async function vesselFetch(
@@ -71,7 +96,7 @@ export async function searchVessels(
   query: string,
   limit = 5,
   options: VesselOptions = {},
-): Promise<string> {
+): Promise<string | { matches: string }> {
   if (!process.env.VESSEL_API_KEY) return MANUAL_FALLBACK;
   const normalized = query.trim();
   if (!normalized || normalized.length > 160) return "Enter a vessel name, IMO, MMSI, or callsign.";
@@ -84,10 +109,11 @@ export async function searchVessels(
     const payload = await readBoundedJson(response) as { vessels?: unknown };
     const vessels = Array.isArray(payload.vessels) ? payload.vessels : [];
     if (vessels.length === 0) return `No vessels found matching '${normalized}'.`;
-    return vessels.slice(0, 50).map((item) => {
+    const matches = vessels.slice(0, 50).map((item) => {
       const vessel = item && typeof item === "object" ? item as Record<string, unknown> : {};
       return `- **${display(vessel.name, "Unknown vessel")}** | IMO: ${display(vessel.imo)} | MMSI: ${display(vessel.mmsi)} | Type: ${display(vessel.vessel_type)} | Flag: ${display(vessel.country)} | Status: ${display(vessel.operating_status)}`;
     }).join("\n").slice(0, MAX_TOOL_OUTPUT_CHARS);
+    return { matches };
   } catch (error) {
     if (options.abortSignal?.aborted) throw error;
     return "Vessel search is unavailable. Ask the user for vessel particulars (GRT, DWT, LOA and draught).";
@@ -98,7 +124,7 @@ export async function getVessel(
   id: string,
   idType: "imo" | "mmsi" = "imo",
   options: VesselOptions = {},
-): Promise<string> {
+): Promise<string | VesselDetails> {
   if (!process.env.VESSEL_API_KEY) return MANUAL_FALLBACK;
   if (idType !== "imo" && idType !== "mmsi") return "id_type must be 'imo' or 'mmsi'.";
   const normalized = id.trim();
@@ -111,17 +137,7 @@ export async function getVessel(
     const vessel = payload.vessel && typeof payload.vessel === "object"
       ? payload.vessel as Record<string, unknown>
       : {};
-    return [
-      `**${display(vessel.name, "Unknown vessel")}**`,
-      `- IMO: ${display(vessel.imo)} | MMSI: ${display(vessel.mmsi)} | Callsign: ${display(vessel.call_sign)}`,
-      `- Type: ${display(vessel.vessel_type)} | Flag: ${display(vessel.country)} (${display(vessel.country_code)})`,
-      `- Built: ${display(vessel.year_built)} | Status: ${display(vessel.operating_status)}`,
-      `- Dimensions: ${display(vessel.length)}${display(vessel.length_unit, "")} × ${display(vessel.breadth)}${display(vessel.breadth_unit, "")}`,
-      `- GRT: ${numberDisplay(vessel.gross_tonnage)} | DWT: ${numberDisplay(vessel.deadweight_tonnage)}`,
-      `- Avg draught: ${numberDisplay(vessel.draught_calculated_avg)}m | Max draught: ${numberDisplay(vessel.draught_observed_max)}m`,
-      `- Owner: ${display(vessel.owner_name)} | Manager: ${display(vessel.manager_name)}`,
-      `- Home port: ${display(vessel.home_port)} | Class: ${display(vessel.class_society)}`,
-    ].join("\n");
+    return particulars(vessel);
   } catch (error) {
     if (options.abortSignal?.aborted) throw error;
     return "Vessel lookup is unavailable. Ask the user for vessel particulars (GRT, DWT, LOA and draught).";

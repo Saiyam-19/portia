@@ -1,3 +1,4 @@
+import type { ChatSource } from "../chat/contracts";
 import { Bash, InMemoryFs } from "just-bash";
 import { MEMORY_PATH, memorySetError, notesError } from "../../../convex/lib/memory";
 import { loadPortTariffDocuments, SUPPORTED_PORTS } from "../maritime/ports";
@@ -5,7 +6,7 @@ import type { AgentStore, WorkspaceState } from "./store";
 import { MEMORY_DIR, NOTES_PATH, NULL_DEVICE, WorkspaceFileSystem } from "./workspace-fs";
 import { artifactPath, MAX_CONVERSATION_FILES, MAX_MARKDOWN_BYTES, type MountedArtifact } from '../artifacts/shared';
 
-export type BashResult = { stdout: string; stderr: string; exitCode: number };
+export type BashResult = { stdout: string; stderr: string; exitCode: number; sources?: ChatSource[] };
 
 const OUTPUT_BYTES = 16 * 1024;
 const CLEAN_ENV = { HOME: "/work", TMPDIR: "/tmp", PATH: "/usr/bin:/bin", LANG: "C.UTF-8" };
@@ -36,6 +37,7 @@ const sameState = (a: WorkspaceState | undefined, b: WorkspaceState) => Boolean(
  * Scratch files in /work and /tmp last as long as this process keeps the workspace.
  */
 export class ConversationWorkspace {
+  private readonly tariffs = new Map<string, ChatSource>();
   private readonly fs: InMemoryFs;
   private readonly commandFs: WorkspaceFileSystem;
   private readonly shell: Bash;
@@ -46,6 +48,12 @@ export class ConversationWorkspace {
   private unavailable: string[] = [];
 
   private constructor(private readonly options: { store: AgentStore; conversationId: string; ownerId: string }, documents: Array<{ path: string; contents: string }>) {
+    for (const { path, contents } of documents) {
+      const header = contents.split("\n", 4);
+      const title = header[0]?.match(/^# (.+)/)?.[1] ?? path.slice("/ports/".length);
+      const url = header.join("\n").match(/^> Issuer: .*?Source: (https:\/\/\S+)/m)?.[1];
+      this.tariffs.set(path, { kind: "tariff", title, ...(url && { url }) });
+    }
     const assetBytes = documents.reduce((total, document) => total + Buffer.byteLength(document.contents), 0);
     this.fs = new InMemoryFs(Object.fromEntries(documents.map(document => [document.path, document.contents])), { maxTotalBytes: assetBytes + 2 * 1024 * 1024 + MAX_CONVERSATION_FILES * MAX_MARKDOWN_BYTES });
     this.commandFs = new WorkspaceFileSystem(this.fs);
@@ -143,6 +151,7 @@ export class ConversationWorkspace {
 
     let result: BashResult;
     this.commandFs.clearViolation();
+    this.commandFs.reads.clear();
     try {
       result = await this.shell.exec(command, { replaceEnv: true, env: CLEAN_ENV, cwd: "/work", signal, rawScript: true });
     } catch (cause) {
@@ -160,6 +169,14 @@ export class ConversationWorkspace {
       return { ...output, stderr: `${output.stderr}${output.stderr && !output.stderr.endsWith("\n") ? "\n" : ""}${note}`, exitCode: output.exitCode || 1 };
     }
     result = bounded(result);
+    const sources: ChatSource[] = [];
+    for (const path of this.commandFs.reads) {
+      const tariff = this.tariffs.get(path);
+      if (tariff) sources.push(tariff);
+      const file = state.artifacts?.find(item => artifactPath(item.id) === path);
+      if (file) sources.push({ kind: "attachment", title: file.name });
+    }
+    if (sources.length) result.sources = sources;
 
     const { files, invalid } = await this.readMemoryFiles();
     const notes = await this.fs.exists(NOTES_PATH) ? await this.fs.readFile(NOTES_PATH) : "";

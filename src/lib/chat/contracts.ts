@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { MAX_TURN_ATTACHMENTS } from "../artifacts/shared";
+import type { Doc } from "../../../convex/_generated/dataModel";
+
+export type TurnDetails = NonNullable<Doc<"turns">["details"]>;
+export type ChatSource = TurnDetails["sources"][number];
+export type VesselDetails = TurnDetails["vessels"][number];
 
 export const modelAliasSchema = z.enum(["model-1", "model-2"]);
 export type ModelAlias = z.infer<typeof modelAliasSchema>;
@@ -23,6 +28,7 @@ const choiceTypes = new Set(["select", "radio"]);
 export const formInputSchema = z.object({
   title: z.string().min(1).max(120),
   description: z.string().max(500).optional(),
+  assumptions: z.array(z.string().min(1).max(120)).max(12).optional(),
   fields: z.array(formFieldSchema).min(1).max(12),
 }).strict().superRefine((form, context) => {
   const names = new Set<string>();

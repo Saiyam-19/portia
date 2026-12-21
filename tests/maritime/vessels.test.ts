@@ -23,8 +23,8 @@ describe("vessel tools", () => {
       }
       return Response.json({ vessel: { name: null, gross_tonnage: null, draught_calculated_avg: null } });
     };
-    expect(await searchVessels("Aurora", 500, { fetchImpl })).toContain("Unknown vessel");
-    expect(await getVessel("1234567", "imo", { fetchImpl })).toContain("Unknown vessel");
+    expect(await searchVessels("Aurora", 500, { fetchImpl })).toMatchObject({ matches: expect.stringContaining("Unknown vessel") });
+    expect(await getVessel("1234567", "imo", { fetchImpl })).toEqual({ name: "Unknown vessel", fields: [] });
     expect(urls.every((url) => url.origin === "https://api.vesselapi.com")).toBe(true);
     expect(urls[0]?.searchParams.get("pagination.limit")).toBe("50");
     expect(redirects).toEqual(["error", "error"]);
@@ -45,6 +45,6 @@ describe("vessel tools", () => {
 
     const longField: typeof fetch = async () => Response.json({ vessels: [{ name: "x".repeat(2_000) }] });
     const output = await searchVessels("Aurora", 5, { fetchImpl: longField });
-    expect(output.length).toBeLessThan(1_000);
+    expect(output).toMatchObject({ matches: expect.stringMatching(/^.{1,999}$/) });
   });
 });
