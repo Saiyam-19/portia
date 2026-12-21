@@ -1,7 +1,7 @@
 import type { ChatSource } from "../chat/contracts";
 import { Bash, InMemoryFs } from "just-bash";
 import { MEMORY_PATH, memorySetError, notesError } from "../../../convex/lib/memory";
-import { loadPortTariffDocuments, SUPPORTED_PORTS } from "../maritime/ports";
+import { loadPortTariffDocuments } from "../maritime/ports";
 import type { AgentStore, WorkspaceState } from "./store";
 import { MEMORY_DIR, NOTES_PATH, NULL_DEVICE, WorkspaceFileSystem } from "./workspace-fs";
 import { artifactPath, MAX_CONVERSATION_FILES, MAX_MARKDOWN_BYTES, type MountedArtifact } from '../artifacts/shared';
@@ -13,7 +13,7 @@ const CLEAN_ENV = { HOME: "/work", TMPDIR: "/tmp", PATH: "/usr/bin:/bin", LANG: 
 
 let portDocuments: Promise<Array<{ path: string; contents: string }>> | null = null;
 function ports() {
-  portDocuments ??= Promise.all(SUPPORTED_PORTS.map(loadPortTariffDocuments)).then(sets => sets.flat());
+  portDocuments ??= loadPortTariffDocuments();
   return portDocuments;
 }
 

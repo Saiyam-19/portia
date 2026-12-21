@@ -15,6 +15,7 @@ export const PORT_ASSET_MANIFEST: Record<string, string> = {
   "jawahar-nehru-port-authority-jnpa/jnpa-sor-2026-05.md": "d062681e1f29c7deb5d5f678fc9d933824ba895b05dcdbdd919dde879bac678d",
   "jsw-jnpt-liquid-terminal/jsw-jnpt-liquid-sor-2024-11.md": "d21cc3ed4d0124919c89fd122dfab861d4a821e87f415dcdfb17ca88a4e900b5",
   "konkan-lng-ltd/tarrifs.md": "afdcb2f108b9b26e58ff525fa5c5a609c3ddeb3c1d9233d6f14c198f29fb7b2e",
+  "lighthouse-dues.md": "6a4cba052c6814cfc2dedc2b9c5fc365fdc2b869bc3b91d3930d0262ac903d54",
   "mumbai-container-terminal/bmct-sor-2026-04.md": "e8395629b9c9e3fbcd76618b259806ba4faee7d22f51e9f2d2facbecbcb94c4a",
   "mumbai-cruise-terminal/tarrifs.md": "15499f3ed840a5767e9a1574789f4b3c20c8f9512187aafbd828c95b76f07ab6",
   "mumbai/mumbai-berthing-policy-2020.md": "36a5826728c11bb99ef09e1f50c26dadcb5ead0ea35bc56497bfbc7964cc75a0",
@@ -32,13 +33,14 @@ const VERIFICATION_MARKERS = /<!-- (?:\/?visual|text-layer: [\s\S]*?) -->/g;
 const OMITTED = /<!-- omitted: ([\s\S]*?) -->[\s\S]*?<!-- \/omitted -->/g;
 
 export const SUPPORTED_PORTS = [...new Set(
-  Object.keys(PORT_ASSET_MANIFEST).map((relative) => relative.split("/")[0]!),
+  // National schedules live at the root and are not port choices.
+  Object.keys(PORT_ASSET_MANIFEST).filter(relative => relative.includes("/")).map(relative => relative.split("/")[0]!),
 )].sort();
 
-export async function loadPortTariffDocuments(slug: string): Promise<{ path: string; contents: string }[]> {
-  if (!SUPPORTED_PORTS.includes(slug)) throw new Error("Unsupported port identifier.");
+export async function loadPortTariffDocuments(slug?: string): Promise<{ path: string; contents: string }[]> {
+  if (slug !== undefined && !SUPPORTED_PORTS.includes(slug)) throw new Error("Unsupported port identifier.");
   const entries = Object.entries(PORT_ASSET_MANIFEST)
-    .filter(([relative]) => relative.startsWith(`${slug}/`))
+    .filter(([relative]) => slug === undefined || relative.startsWith(`${slug}/`))
     .sort(([left], [right]) => left.localeCompare(right));
   const documents = await Promise.all(entries.map(async ([relative, expectedHash]) => {
     const contents = await readFile(path.join(process.cwd(), "data", "ports", relative));

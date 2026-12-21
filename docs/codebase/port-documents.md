@@ -4,6 +4,8 @@ Official tariffs and regulations (scales of rates, notifications) that the chat 
 
 See [Mooring and pilotage](../glossary/mooring-and-pilotage.md) for how the agent counts operations and handles ambiguous billing units. Keep estimating assumptions in the agent instructions and preserve the original wording in the transcriptions.
 
+[Berthing location and lighthouse dues](../glossary/port-call-charges.md) apply across port folders. National schedules live directly under `data/ports/`. Loading the workspace mounts them once alongside the port folders. Only folders are offered as ports.
+
 ## Layout
 
 ```
@@ -33,6 +35,7 @@ Each terminal's documents are reviewed together for duplication, contradiction a
 
 | Document | Decision |
 | --- | --- |
+| India S.O. 3641(E), lighthouse dues | Use `/ports/lighthouse-dues.md` across Indian ports. Several legacy “Lighterage” tables repeat this levy. The Hindi text layer is hidden because the same notification appears in English on page 2. The PDF text layer orders the first two rates before their row numbers. The rendered table confirms ₹7.50 for NT and ₹85 for TEU. |
 | Mumbai berth hire amendment circular TM/Z-1/09 (15 May 2026) | Not kept. Its §2.17 Composite Berth Hire tables and note 1 (iv) are reproduced in `mumbai-sor-2026-05` p.21–22, the SOR updated on 09-05-2026. |
 | `mumbai-berthing-policy-2020` | Kept. Four passages are omitted against `mumbai-sor-2026-05`: §17 penal berth hire and §21 coastal priority berthing (duplicates); §18 shifting for Port convenience (the SOR's p.12–13 definition replaces it); and §29(ii) cruise ousting-priority remission (the SOR's §2.17 note 8 gives cruise vessels no exemption). |
 | `jnpa-berthing-guidelines-2026-06` | Kept. The p.3 Coastal Berth (NSDT-CB) block of the 29 Dec 2025 circular is omitted, because the circular of 8 June 2026 on p.1 replaces it (draft 9.2 m → 10 m). |
