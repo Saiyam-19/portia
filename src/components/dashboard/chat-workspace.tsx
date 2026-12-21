@@ -35,9 +35,8 @@ export function FilesProvider({ defaultOpen, children }: { defaultOpen: boolean;
   return <Panel.Provider value={{ open: isMobile ? mobile : desktop, setOpen, width, resize }}>{children}</Panel.Provider>
 }
 
-export default function ChatWorkspace({ title, actions, children, ...draft }: DraftFiles & {
+export default function ChatWorkspace({ title, children, ...draft }: DraftFiles & {
   title: string
-  actions?: ReactNode
   children: ReactNode
 }) {
   const { open, setOpen, width, resize } = useContext(Panel)!
@@ -47,7 +46,6 @@ export default function ChatWorkspace({ title, actions, children, ...draft }: Dr
     <div className="flex h-full min-w-0">
       <div className="relative flex min-w-0 flex-1 flex-col">
         <WorkspaceHeader title={title} actions={<>
-          {actions}
           {!open && <Tooltip label="Open files" side="bottom" align="end">
             <Button variant="ghost" size="sm" aria-label="Open files" onClick={() => setOpen(true)} className="gap-1.5 px-2">
               <PanelRight strokeWidth={1.8} className="size-4!" /><span className="hidden sm:inline">Files</span>

@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { Files, PanelLeft, Search, SquarePen, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, Files, PanelLeft, Pencil, Search, SquarePen, Trash2, X } from 'lucide-react'
 export type Conversation = { id: string; title: string; updatedAt: number; pinned?: boolean }
 import { cn } from '@/lib/utils'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
@@ -40,30 +40,102 @@ function Row({
   active,
   running,
   onSelect,
+  onRename,
+  onDelete,
 }: {
   c: Conversation
   active: boolean
   running: boolean
   onSelect: () => void
+  onRename: (title: string) => void
+  onDelete: () => void
 }) {
+  const [editing, setEditing] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const commit = (value: string) => {
+    setEditing(false)
+    const title = value.trim()
+    if (title && title !== c.title) onRename(title)
+  }
+  const action =
+    'flex size-6 items-center justify-center rounded-[6px] text-ink-3 transition-colors duration-100 hover:text-ink [&_svg]:size-3.5'
+
   return (
-    <button
-      type="button"
+    <div
       data-menu-row
-      onClick={onSelect}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'relative z-10 flex h-7 w-full items-center gap-2 rounded-[7px] px-2 text-left text-[12.5px] transition-colors duration-150',
-        active ? 'bg-hover-2 font-medium text-ink' : 'text-ink-2 hover:text-ink',
-      )}
+      className={cn('group relative z-10 flex h-7 items-center rounded-[7px]', active && 'bg-hover-2')}
     >
-      {running && (
-        <span className="relative flex size-1.5 shrink-0">
-          <span className="absolute inset-0 rounded-full bg-accent" style={{ animation: 'pulse-dot 1.2s ease-in-out infinite' }} />
-        </span>
+      {editing ? (
+        <div
+          className="mx-0.5 flex h-6 min-w-0 flex-1 items-center rounded-[6px] bg-surface shadow-[inset_0_0_0_1px_var(--line-strong)]"
+          // Clicking away saves; moving focus to the save or cancel button does not.
+          onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && commit(input.current?.value ?? '')}
+        >
+          <input
+            ref={input}
+            autoFocus
+            defaultValue={c.title}
+            maxLength={120}
+            aria-label="Chat title"
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commit(e.currentTarget.value)
+              else if (e.key === 'Escape') {
+                e.stopPropagation()
+                setEditing(false)
+              }
+            }}
+            className="h-full min-w-0 flex-1 bg-transparent px-1.5 text-[12.5px] text-ink outline-none"
+          />
+          {/* preventDefault keeps focus in the field, so a click never counts as clicking away. */}
+          <button type="button" aria-label="Save title" title="Save" className={cn(action, 'size-5')} onMouseDown={(e) => e.preventDefault()} onClick={() => commit(input.current?.value ?? '')}>
+            <Check strokeWidth={2} />
+          </button>
+          <button type="button" aria-label="Cancel rename" title="Cancel" className={cn(action, 'mr-0.5 size-5')} onMouseDown={(e) => e.preventDefault()} onClick={() => setEditing(false)}>
+            <X strokeWidth={2} />
+          </button>
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={onSelect}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left text-[12.5px] transition-colors duration-150 group-focus-within:pr-15 group-hover:pr-15',
+              active ? 'font-medium text-ink' : 'text-ink-2 hover:text-ink',
+            )}
+          >
+            {running && (
+              <span className="relative flex size-1.5 shrink-0">
+                <span className="absolute inset-0 rounded-full bg-accent" style={{ animation: 'pulse-dot 1.2s ease-in-out infinite' }} />
+              </span>
+            )}
+            <span className="truncate">{c.title}</span>
+          </button>
+          <div className="pointer-events-none absolute right-0.5 flex items-center opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+            <button
+              type="button"
+              aria-label={`Rename ${c.title}`}
+              title="Rename"
+              className={action}
+              onClick={() => setEditing(true)}
+            >
+              <Pencil strokeWidth={1.9} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Delete ${c.title}`}
+              title="Delete"
+              className={cn(action, 'hover:text-red')}
+              onClick={onDelete}
+            >
+              <Trash2 strokeWidth={1.9} />
+            </button>
+          </div>
+        </>
       )}
-      <span className="truncate">{c.title}</span>
-    </button>
+    </div>
   )
 }
 
@@ -72,6 +144,8 @@ export function Sidebar({
   activeId,
   running,
   onSelect,
+  onRename,
+  onDelete,
   onNew,
   onCollapse,
   searchRef,
@@ -88,6 +162,8 @@ export function Sidebar({
   activeId: string | null
   running: Set<string>
   onSelect: (id: string) => void
+  onRename: (id: string, title: string) => void
+  onDelete: (c: Conversation) => void
   onNew: () => void
   onCollapse: () => void
   searchRef: React.RefObject<HTMLInputElement | null>
@@ -116,38 +192,33 @@ export function Sidebar({
       </div>
 
       <div className="flex flex-col gap-1 px-2.5 pt-1 pb-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full justify-start"
-          leading={<SquarePen strokeWidth={1.9} />}
-          onClick={onNew}
-        >
-          New chat
-          <span className="ml-auto">
-            <span className="text-[10.5px] font-normal text-ink-3">Ctrl ⇧ O</span>
-          </span>
-        </Button>
         {onArtifacts && <Button variant="ghost" size="sm" className={`w-full justify-start ${artifactsActive ? 'bg-hover-2 text-ink' : ''}`} leading={<Files strokeWidth={1.9} />} onClick={onArtifacts} aria-current={artifactsActive ? 'page' : undefined}>Artifacts</Button>}
-        <label className="flex h-7 items-center gap-2 rounded-control px-2.5 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
-          <Search className="size-3.5 shrink-0" strokeWidth={2} />
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
-            placeholder="Search chats"
-            aria-label="Search chats"
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
-          />
-          {query ? (
-            <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-ink-3 hover:text-ink">
-              <X className="size-3.5" strokeWidth={2} />
-            </button>
-          ) : (
-            <span className="text-[10.5px]">Ctrl K</span>
-          )}
-        </label>
+        <div className="flex items-center gap-1">
+          <label className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control px-2.5 text-ink-3 transition-[background-color,box-shadow] duration-150 hover:bg-hover-2/60 focus-within:bg-surface focus-within:shadow-[inset_0_0_0_1px_var(--line-strong)]">
+            <Search className="size-3.5 shrink-0" strokeWidth={2} />
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && (setQuery(''), e.currentTarget.blur())}
+              placeholder="Search chats"
+              aria-label="Search chats"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-3"
+            />
+            {query ? (
+              <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-ink-3 hover:text-ink">
+                <X className="size-3.5" strokeWidth={2} />
+              </button>
+            ) : (
+              <span className="text-[10.5px]">Ctrl K</span>
+            )}
+          </label>
+          <Tooltip label="New chat" kbd={['Ctrl', '⇧', 'O']} side="bottom" align="end">
+            <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={onNew}>
+              <SquarePen strokeWidth={1.9} />
+            </Button>
+          </Tooltip>
+        </div>
       </div>
 
       <ScrollArea className="flex-1" viewportClassName="fade-bottom px-2.5 pb-6">
@@ -167,6 +238,8 @@ export function Sidebar({
                   active={c.id === activeId}
                   running={running.has(c.id)}
                   onSelect={() => onSelect(c.id)}
+                  onRename={(title) => onRename(c.id, title)}
+                  onDelete={() => onDelete(c)}
                 />
               ))}
             </GlideMenu>
