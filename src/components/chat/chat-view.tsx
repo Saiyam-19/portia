@@ -11,7 +11,7 @@ import { readEvents, responseError } from '@/lib/chat/stream-client'
 import type { ChatModel } from '@/lib/chat-model'
 import Message from './message'
 import Composer from './composer'
-import WorkspaceHeader from '@/components/dashboard/workspace-header'
+import ChatWorkspace from '@/components/dashboard/chat-workspace'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
@@ -275,8 +275,8 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const error = localError || turnError || (!running && lastTurn?.status === 'cancelled' ? 'Response stopped. Partial work is not a completed estimate.' : '')
   const awaitingForm = Boolean(conversation?.pendingForm) && !running
   return (
-    <div className="relative flex h-full flex-col">
-      <WorkspaceHeader title={conversation?.title ?? 'Conversation'} conversation actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" /></Button>} />
+    <ChatWorkspace title={conversation?.title ?? 'Conversation'} attachments={attachments} setAttachments={setAttachments} disabled={running || !ready || !conversation}
+      actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" /></Button>}>
       {conversation === null ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground"><p>Conversation not found or unavailable to this account.</p><Button size="sm" onClick={() => router.replace('/dashboard')}>New conversation</Button></div> : !ready ? <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading conversation…</div> : <>
         {/* Ignore scroll events caused by the transcript shrinking. */}
         <div className="relative flex min-h-0 flex-1 flex-col" onWheel={markUserScroll} onTouchMove={markUserScroll} onKeyDown={markUserScroll} onPointerDown={markUserScroll}>
@@ -318,6 +318,6 @@ export default function ChatView({ conversationId, initialMessage, initialReques
           </div>
         </div>
       </>}
-    </div>
+    </ChatWorkspace>
   )
 }

@@ -7,7 +7,7 @@ import { api } from '../../../../convex/_generated/api'
 import { Calculator, List, Scale, Ship } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import Composer from '@/components/chat/composer'
-import WorkspaceHeader from '@/components/dashboard/workspace-header'
+import ChatWorkspace from '@/components/dashboard/chat-workspace'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import type { ChatModel } from '@/lib/chat-model'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
@@ -58,8 +58,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <WorkspaceHeader title="New chat" />
+    <ChatWorkspace title="New chat" attachments={attachments} setAttachments={setAttachments} disabled={loading}>
       <ScrollArea className="flex-1">
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
@@ -78,6 +77,6 @@ export default function DashboardPage() {
           </div>
         </div>
       </ScrollArea>
-    </div>
+    </ChatWorkspace>
   )
 }

@@ -100,7 +100,7 @@ After each bash call, changes to `/memories` and `/notes` are committed to Conve
 
 ### Attachments and artifacts
 
-Users upload files from the composer (paperclip, drag and drop, or paste) or from `/dashboard/artifacts`. On that page they can preview, download, rename, replace and delete their files, and attach them to other chats. Only files attached to a conversation are mounted in it, as read-only `/files/<artifact-id>.md`.
+Users upload files from the composer (paperclip, drag and drop, or paste), the right-hand Files sidebar, or `/dashboard/artifacts`. On that page they can preview, download, rename, replace and delete their files, and attach them to other chats. The Files sidebar groups uploads by type and supports search, preview, attachment to a draft, download, rename, replacement and deletion. Only files attached to a conversation are mounted in it, as read-only `/files/<artifact-id>.md`.
 
 - **Accepted types.** PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG, JPEG, WebP and GIF.
 - **Limits.** 16 MB per file, 4 files per message, 20 per conversation, 256 KB per text view, and 100 PDF pages (10 for scanned PDFs). Upload batches have their own rolling limit (`PORTIA_UPLOADS_PER_MINUTE` and `_PER_HOUR`, 10 and 60 by default).

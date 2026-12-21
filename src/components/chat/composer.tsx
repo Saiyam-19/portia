@@ -39,7 +39,7 @@ export default function Composer({ loading = false, onStop, onSend, attachments 
   useEffect(() => {
     if (!loading || !onStop) return
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('.t-dropdown.is-open')) onStop()
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('.t-dropdown.is-open, [role="dialog"], [role="menu"]')) onStop()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)

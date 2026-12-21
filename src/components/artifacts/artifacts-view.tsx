@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, usePaginatedQuery } from 'convex/react'
-import { Download, FileText, Loader2, Pencil, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
+import Link from 'next/link'
+import { FileTree, TreeFile, type DraftFiles, type FileActions } from './file-tree'
+import { Download, FileText, Maximize2, PanelRight, X, Loader2, Pencil, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import WorkspaceHeader from '@/components/dashboard/workspace-header'
@@ -16,7 +18,7 @@ import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 
 export type ArtifactItem = ArtifactRef & { status: 'uploading' | 'processing' | 'ready' | 'error' | 'deleting'; hasOriginal: boolean; error: string | null; createdAt: number; updatedAt: number }
 
-export default function ArtifactsView() {
+export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close: () => void } }) {
   const [search, setSearch] = useState('')
   const files = usePaginatedQuery(api.artifacts.list, { search }, { initialNumItems: 30 })
   const rename = useMutation(api.artifacts.rename)
@@ -59,6 +61,7 @@ export default function ArtifactsView() {
     try {
       const response = await fetch(`/api/artifacts/${file.id}`, { method })
       if (!response.ok) throw new Error(await responseError(response, 'Could not update the file. Try again.'))
+      if (method === 'DELETE') panel?.setAttachments(current => current.filter(item => item.id !== file.id))
       setDeleting(null)
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the file.') }
     finally { setBusyId(null) }
@@ -66,36 +69,89 @@ export default function ArtifactsView() {
   const saveName = async () => {
     if (!editing || !name.trim()) return
     setBusyId(editing.id); setError('')
-    try { await rename({ artifactId: editing.id as Id<'artifacts'>, name: name.trim() }); setEditing(null) }
+    try {
+      await rename({ artifactId: editing.id as Id<'artifacts'>, name: name.trim() })
+      panel?.setAttachments(current => current.map(item => item.id === editing.id ? { ...item, name: name.trim() } : item))
+      setEditing(null)
+    }
     catch { setError('Could not rename this file. Please try again.') }
     finally { setBusyId(null) }
   }
   const canUpload = !upload.busy
   const uploadFiles = async (chosen: File[], id?: string) => {
     const saved = await upload.upload(chosen, id)
+    if (id && saved[0]) panel?.setAttachments(current => current.map(item => item.id === id ? saved[0] : item))
     // Close once everything is ready; keep the dialog open to show what failed.
-    if (!id && chosen.length && saved.length === chosen.length) setUploadOpen(false)
+    if (!id && chosen.length && saved.length === chosen.length) {
+      setUploadOpen(false)
+      setSearch('')
+    }
   }
 
-  return <div className="flex h-full flex-col">
-    <WorkspaceHeader title="Artifacts" />
-    <ScrollArea className="flex-1" viewportClassName="px-5 py-5 sm:px-8">
+  const openUpload = () => { upload.setError(''); setUploadOpen(true) }
+  const row = (file: ArtifactItem) => <ArtifactRow key={file.id} file={file} draft={panel} busy={busyId === file.id || upload.busy}
+    onPreview={() => void showPreview(file)} onReplace={() => chooseUpload(file.id)}
+    onRename={() => { setError(''); setEditing(file); setName(file.name) }}
+    onDelete={() => { setError(''); setDeleting(file) }} onRetry={() => void requestAction(file, 'POST')} />
+  const searchField = <label className="flex h-8 w-full max-w-sm items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline focus-within:ring-1 focus-within:ring-accent">
+    <Search className="size-3.5" aria-hidden="true" />
+    <input aria-label="Search files" placeholder="Search files" value={search} onChange={event => setSearch(event.target.value)}
+      onKeyDown={event => { if (event.key === 'Escape' && search) { event.stopPropagation(); setSearch('') } }}
+      maxLength={180} className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-3" />
+    {search && <button type="button" aria-label="Clear file search" onClick={() => setSearch('')}><X className="size-3.5" /></button>}
+  </label>
+  const empty = <div className="px-3 py-12 text-center">
+    <FileText className="mx-auto mb-3 size-6 text-ink-3" strokeWidth={1.4} aria-hidden="true" />
+    <h3 className="text-[13px] font-medium text-ink">{search ? 'No matching files' : 'No files yet'}</h3>
+    <p className="mt-1 text-[13px] text-ink-3">{search ? 'Try a different filename.' : 'Upload files to use them in any chat.'}</p>
+    {!search && panel && <Button size="sm" className="mt-4" leading={<Upload />} disabled={!canUpload} onClick={openUpload}>Upload files</Button>}
+  </div>
+
+  return <div className="relative flex h-full min-h-0 flex-col"
+    onDragOver={event => {
+      if (!panel || uploadOpen || !event.dataTransfer.types.includes('Files')) return
+      event.preventDefault()
+      if (canUpload) setDragging(true)
+    }}
+    onDragLeave={event => { if (panel && !uploadOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
+    onDrop={event => {
+      if (!panel || uploadOpen || !event.dataTransfer.files.length) return
+      event.preventDefault()
+      setDragging(false)
+      if (canUpload) void uploadFiles(Array.from(event.dataTransfer.files))
+    }}>
+    {panel && dragging && !uploadOpen && <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-card border border-dashed border-accent bg-surface/95 text-[13px] text-accent-ink">Drop to upload</div>}
+    {panel ? <>
+      <header className="flex h-11 shrink-0 items-center gap-0.5 px-3">
+        <h2 className="mr-auto pl-1 text-[13px] font-medium text-ink">Files</h2>
+        <Tooltip label="Upload files" side="bottom">
+          <Button variant="ghost" size="icon-sm" aria-label="Upload files" disabled={!canUpload} onClick={openUpload}>{upload.busy ? <Loader2 className="animate-spin" /> : <Upload />}</Button>
+        </Tooltip>
+        <Tooltip label="Open Artifacts" side="bottom"><Link href="/dashboard/artifacts" aria-label="Open Artifacts" className="grid size-7 place-items-center rounded-control text-ink-2 hover:bg-hover-2"><Maximize2 className="size-3.5" /></Link></Tooltip>
+        <Tooltip label="Close files" side="bottom" align="end"><Button variant="ghost" size="icon-sm" aria-label="Close files" onClick={panel.close}><PanelRight strokeWidth={1.8} /></Button></Tooltip>
+      </header>
+      <div className="px-3 pt-1 pb-2">{searchField}</div>
+    </> : <WorkspaceHeader title="Artifacts" />}
+    <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void uploadFiles(chosen, id); event.target.value = '' }} />
+        {(error || (!uploadOpen && upload.error)) && <p role="alert" className="mx-3 mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
+    <ScrollArea className="flex-1" viewportClassName={panel ? 'px-2 pb-5' : 'px-5 py-5 sm:px-8'}>
       <div className="mx-auto w-full max-w-5xl">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div><h2 className="text-lg font-semibold tracking-tight text-ink">Your files</h2><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
-          <Button variant="primary" size="sm" disabled={!canUpload} onClick={() => { upload.setError(''); setUploadOpen(true) }} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
-        </div>
-        <input ref={input} className="hidden" type="file" multiple accept={ARTIFACT_ACCEPT} aria-label="Upload artifact files" onChange={event => { const chosen = Array.from(event.target.files ?? []); const id = replaceId.current; replaceId.current = undefined; void uploadFiles(chosen, id); event.target.value = '' }} />
-        {(error || (!uploadOpen && upload.error)) && <p role="alert" className="mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
-        <label className="mt-6 flex h-8 w-full max-w-sm items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline"><Search className="size-3.5" aria-hidden="true" /><input aria-label="Search artifacts" placeholder="Search files" value={search} onChange={event => setSearch(event.target.value)} maxLength={180} className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-2" /></label>
-        <div className="mt-3 divide-y divide-line border-y border-line">
-          {files.status === 'LoadingFirstPage' ? <p role="status" className="py-12 text-center text-[13px] text-ink-3">Loading files…</p> : files.results.length === 0 ? <div className="py-12 text-center"><FileText className="mx-auto mb-3 size-6 text-ink-3" strokeWidth={1.4} aria-hidden="true" /><h3 className="text-[13px] font-medium text-ink">{search ? 'No matching files' : 'Keep your documents close'}</h3><p className="mt-1 text-[13px] text-ink-3">{search ? 'Try a different filename.' : 'Uploaded files appear here and are available to attach in chat.'}</p></div> : files.results.map(file => <ArtifactRow key={file.id} file={file} busy={busyId === file.id || upload.busy} onPreview={() => void showPreview(file)} onRename={() => { setError(''); setEditing(file); setName(file.name) }} onReplace={() => chooseUpload(file.id)} onDelete={() => { setError(''); setDeleting(file) }} onRetry={() => void requestAction(file, 'POST')} />)}
-        </div>
+        {!panel && <>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div><h2 className="text-lg font-semibold tracking-tight text-ink">Your files</h2><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
+            <Button variant="primary" size="sm" disabled={!canUpload} onClick={openUpload} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
+          </div>
+          <div className="mt-6">{searchField}</div>
+        </>}
+        {files.status === 'LoadingFirstPage' ? <p role="status" className="py-12 text-center text-[13px] text-ink-3">Loading files…</p>
+          : !files.results.length ? empty
+          : panel ? <FileTree files={files.results} renderFile={row} />
+          : <div className="mt-3 divide-y divide-line border-y border-line">{files.results.map(row)}</div>}
         {files.status === 'CanLoadMore' && <Button variant="ghost" size="sm" className="mt-3" onClick={() => files.loadMore(30)}>Load more files</Button>}
         {files.status === 'LoadingMore' && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading more files…</p>}
       </div>
     </ScrollArea>
-    <FileDialog open={uploadOpen} onOpenChange={open => { if (!upload.busy) setUploadOpen(open) }} title="Upload files" description="Files and text views are encrypted and private to your account."
+    <FileDialog open={uploadOpen} onOpenChange={open => { if (!upload.busy) { setDragging(false); setUploadOpen(open) } }} title="Upload files" description="Files and text views are encrypted and private to your account."
       footer={<div className="flex items-center gap-2">
         {upload.error ? <p role="alert" className="min-w-0 flex-1 text-xs artifact-error">{upload.error}</p> : <p className="min-w-0 flex-1 text-xs text-ink-3">Up to {MAX_TURN_ATTACHMENTS} files at a time.</p>}
         <Button variant="ghost" size="sm" disabled={upload.busy} onClick={() => setUploadOpen(false)}>Close</Button>
@@ -123,7 +179,8 @@ export default function ArtifactsView() {
   </div>
 }
 
-export function ArtifactRow({ file, busy, onPreview, onRename, onReplace, onDelete, onRetry }: { file: ArtifactItem; busy: boolean; onPreview: () => void; onRename: () => void; onReplace: () => void; onDelete: () => void; onRetry: () => void }) {
+export function ArtifactRow({ draft, ...actions }: FileActions & { draft?: DraftFiles }) {
+  const { file, busy, onPreview, onRename, onReplace, onDelete, onRetry } = actions
   const [openedAt] = useState(() => Date.now())
   const [retryRevision, setRetryRevision] = useState(0)
   const processing = file.status === 'processing'
@@ -133,12 +190,14 @@ export function ArtifactRow({ file, busy, onPreview, onRename, onReplace, onDele
     const timer = setTimeout(() => setRetryRevision(file.updatedAt), Math.max(0, file.updatedAt + 300_000 - Date.now()))
     return () => clearTimeout(timer)
   }, [processing, file.updatedAt])
+  const canRetry = file.hasOriginal && (file.status === 'error' || (processing && (file.updatedAt < openedAt - 300_000 || retryRevision === file.updatedAt)))
+  if (draft) return <TreeFile {...actions} draft={draft} canRetry={canRetry} />
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap">
     <FileText className="hidden size-5 shrink-0 text-ink-3 sm:block" strokeWidth={1.5} aria-hidden="true" />
     <div className="min-w-0 flex-1 basis-[65%] sm:basis-auto"><button type="button" onClick={onPreview} disabled={file.status !== 'ready'} className="block max-w-full truncate text-left text-[13px] font-medium text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default" title={file.name}>{file.name}</button><p className="mt-0.5 text-[11.5px] text-ink-3">{fileSize(file.size)} · {new Date(file.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}</p>{file.error && <p className="mt-2 text-xs artifact-error">{file.error}</p>}</div>
     <span role={processing ? 'status' : undefined} className={`flex shrink-0 items-center gap-1.5 text-xs ${file.status === 'error' ? 'artifact-error' : 'text-ink-3'}`}>{processing && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />}{file.status === 'ready' ? 'Ready' : processing ? 'Preparing text view' : deleting ? 'Deletion pending' : file.status === 'uploading' ? 'Upload pending' : 'Needs retry'}</span>
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      {file.hasOriginal && (file.status === 'error' || (processing && (file.updatedAt < openedAt - 300_000 || retryRevision === file.updatedAt))) && <Button variant="ghost" size="xs" disabled={busy} onClick={onRetry}>Retry</Button>}
+      {canRetry && <Button variant="ghost" size="xs" disabled={busy} onClick={onRetry}>Retry</Button>}
       {!deleting && file.hasOriginal && <Tooltip label="Download original"><a aria-label={`Download ${file.name}`} href={`/api/artifacts/${file.id}`} target="_blank" rel="noreferrer" className="flex size-6 items-center justify-center rounded-[7px] text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"><Download className="size-3.5" /></a></Tooltip>}
       <Tooltip label="Rename"><Button variant="ghost" size="icon-xs" aria-label={`Rename ${file.name}`} disabled={busy || deleting} onClick={onRename}><Pencil /></Button></Tooltip>
       <Tooltip label="Replace file"><Button variant="ghost" size="icon-xs" aria-label={`Replace ${file.name}`} disabled={busy || processing || deleting} onClick={onReplace}><RefreshCw /></Button></Tooltip>
