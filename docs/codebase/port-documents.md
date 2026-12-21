@@ -17,7 +17,7 @@ Terminals still on unverified legacy copies (no original yet): `bpcl-cargo-jetty
 
 ## Markdown conventions
 
-- `# title` and a `>` provenance block (issuer, source URL, retrieval date, original file, page count, SHA-256), then `<!-- page N -->` at the start of every PDF page. The agent cites these pages.
+- `# title` and a `>` provenance block (issuer, source URL, retrieval date, original file, page count, SHA-256), then `<!-- page N -->` at the start of every PDF page. The agent uses page markers to check rates. The chat lists each document read during a turn once, using the title and HTTPS source URL from the header when available.
 - Verbatim text: typos, number formatting and wording of the original are kept. GFM tables; `<br>` within a cell; `〃` where a merged cell continues across rows or columns; HTML tables when headers cannot be flattened.
 - `<!-- visual -->…<!-- /visual -->`: text the PDF has no text layer for (scans, numbers or words drawn as images), checked by eye. A scanned page whose text layer is only OCR is wrapped whole, and the verifier then skips it. A span never crosses a page marker.
 - `<!-- text-layer: … -->`: text the PDF's text layer contains but the page does not print, or prints differently. The visible Markdown keeps what is printed.

@@ -30,6 +30,7 @@ export const vForm = v.object({
   toolCallId: v.string(),
   title: v.string(),
   description: v.optional(v.string()),
+  assumptions: v.optional(v.array(v.string())),
   fields: v.array(vFormField),
 });
 export const vFormValues = v.record(v.string(), v.string());
@@ -40,6 +41,17 @@ export const vFormResponse = v.object({
   note: v.optional(v.string()),
   cancelled: v.boolean(),
 });
+export const vChatSource = v.object({
+  kind: v.union(v.literal("tariff"), v.literal("attachment"), v.literal("vessel")),
+  title: v.string(),
+  url: v.optional(v.string()),
+});
+export const vVesselDetails = v.object({
+  name: v.string(),
+  fields: v.array(v.object({ label: v.string(), value: v.string() })),
+});
+export const vTurnDetails = v.object({ sources: v.array(vChatSource), vessels: v.array(vVesselDetails) });
+
 /** Display projection of one assistant response; the model-facing history lives in the libfx session. */
 export const vSegment = v.union(
   v.object({ type: v.literal("text"), text: v.string() }),

@@ -6,7 +6,7 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { ArrowDown, Loader2, Trash2 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
-import type { ChatRequest, PublicEvent } from '@/lib/chat/contracts'
+import type { ChatRequest, PublicEvent, TurnDetails } from '@/lib/chat/contracts'
 import { readEvents, responseError } from '@/lib/chat/stream-client'
 import type { ChatModel } from '@/lib/chat-model'
 import Message from './message'
@@ -22,9 +22,10 @@ import { PromptRail, type RailItem } from './prompt-rail'
 import { flatten } from './work-log'
 
 export type FormField = { name: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; value?: string; required?: boolean }
-export type FormCard = { toolCallId: string; title: string; description?: string; fields: FormField[]; response: { content: string; cancelled: boolean } | null }
+export type FormCard = { toolCallId: string; title: string; description?: string; assumptions?: string[]; fields: FormField[]; response: FormResponse | null }
 export type Segment = { kind: 'text'; content: string } | { kind: 'reasoning'; content: string } | { kind: 'tool'; id: string; tool: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard }
-type ChatItem = { id: string; role: 'user' | 'assistant'; segments: Segment[]; streaming?: boolean; interrupted?: 'cancelled' | 'error'; startedAt?: number; endedAt?: number; attachments?: ArtifactRef[] }
+export type TurnWork = { id: string; segments: Segment[]; details?: TurnDetails; startedAt?: number; endedAt?: number }
+type ChatItem = TurnWork & { role: 'user' | 'assistant'; priorTurns?: TurnWork[]; streaming?: boolean; interrupted?: 'cancelled' | 'error'; attachments?: ArtifactRef[] }
 type StoredSegment = { type: 'text'; text: string } | { type: 'reasoning'; text: string } | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error' } | { type: 'form'; form: Omit<FormCard, 'response'> }
 type FormResponse = { toolCallId: string; title: string; values: Record<string, string>; note?: string; cancelled: boolean }
 type EndStatus = Extract<PublicEvent, { type: 'end' }>['status']
@@ -68,10 +69,17 @@ function applyEvent(live: Live, event: PublicEvent): Live {
 
 const interruption = (status?: string) => status === 'cancelled' || status === 'error' ? status : undefined
 
-function responseText(form: Omit<FormCard, 'response'>, response: FormResponse) {
-  const lines = form.fields.filter(field => response.values[field.name]).map(field => `${field.label}: ${response.values[field.name]}${field.unit ? ` ${field.unit}` : ''}`)
-  if (response.note) lines.push(`Note: ${response.note}`)
-  return lines.join('\n') || (response.cancelled ? 'Closed without answers.' : '')
+/** Only form submissions continue a prompt. A new message or a dismissed form ends the chain. */
+function takeSubmittedTurns(items: ChatItem[]) {
+  let start = items.length
+  while (start > 0) {
+    const previous = items[start - 1]
+    if (previous.role !== 'assistant' || !previous.segments.some(segment =>
+      segment.kind === 'card' && segment.formCard.response?.cancelled === false
+    )) break
+    start--
+  }
+  return items.splice(start)
 }
 
 export default function ChatView({ conversationId, initialMessage, initialRequestId, initialAttachmentIds = [], initialModel = 'model-1' }: { conversationId: string; initialMessage?: string; initialRequestId?: string; initialAttachmentIds?: string[]; initialModel?: ChatModel }) {
@@ -223,7 +231,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const withResponses = (segments: Segment[]) => segments.map(segment => {
     if (segment.kind !== 'card') return segment
     const response = responses.get(segment.formCard.toolCallId)
-    return response ? { kind: 'card' as const, formCard: { ...segment.formCard, response: { cancelled: response.cancelled, content: responseText(segment.formCard, response) } } } : segment
+    return response ? { kind: 'card' as const, formCard: { ...segment.formCard, response } } : segment
   })
   const items: ChatItem[] = []
   for (const turn of turns) {
@@ -234,7 +242,9 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     const segments = isLive && live ? live.segments : turn.segments.map(segment => fromStored(segment as StoredSegment)).filter((segment): segment is Segment => segment !== null)
     const status = isLive && live?.status ? live.status : turn.status
     const endedAt = isLive ? live?.endedAt : turn.status === 'running' ? undefined : turn.updatedAt
-    items.push({ id: `turn:${turn.requestId}`, role: 'assistant', segments: withResponses(segments), streaming: isLive ? !live?.ended : turn.status === 'running', interrupted: interruption(status), startedAt: turn.startedAt, endedAt })
+    const finalAnswer = status === 'completed' && segments.some(segment => segment.kind === 'text' && segment.content.trim())
+    const priorTurns = finalAnswer && formOnly && !turn.formResponse?.cancelled ? takeSubmittedTurns(items) : undefined
+    items.push({ id: `turn:${turn.requestId}`, role: 'assistant', segments: withResponses(segments), details: turn.details, priorTurns, streaming: isLive ? !live?.ended : turn.status === 'running', interrupted: interruption(status), startedAt: turn.startedAt, endedAt })
   }
   if (live && !stored) {
     if (live.showPrompt && live.prompt) items.push({ id: `prompt:${live.requestId}`, role: 'user', segments: [{ kind: 'text', content: live.prompt }], attachments: live.attachments , startedAt: live.startedAt })
@@ -247,12 +257,15 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     return [{ id: item.id, text: flatten(item.segments[0]?.kind === 'text' ? item.segments[0].content : '') || 'User message', reply: answer?.kind === 'text' ? flatten(answer.content).slice(0, 400) : '' }]
   })
 
-  // Stick to the bottom whenever the transcript changes size (streamed text, folds animating shut,
-  // the copy footer appearing), not only when the items change.
+  // Follow streamed content, but keep a manually opened work summary in view.
   useEffect(() => {
     const content = contentRef.current
     if (!content) return
-    const observer = new ResizeObserver(() => { if (followRef.current) bottomRef.current?.scrollIntoView({ block: 'end' }) })
+    const observer = new ResizeObserver(() => {
+      const viewport = viewportRef.current
+      if (followRef.current) bottomRef.current?.scrollIntoView({ block: 'end' })
+      else if (viewport) setShowScrollDown(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight >= 100)
+    })
     observer.observe(content)
     return () => observer.disconnect()
   }, [ready])
@@ -265,7 +278,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     <div className="relative flex h-full flex-col">
       <WorkspaceHeader title={conversation?.title ?? 'Conversation'} conversation actions={<Button variant="ghost" size="icon-sm" aria-label="Delete conversation" onClick={() => setConfirmDelete(true)}><Trash2 className="size-3.5" /></Button>} />
       {conversation === null ? <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground"><p>Conversation not found or unavailable to this account.</p><Button size="sm" onClick={() => router.replace('/dashboard')}>New conversation</Button></div> : !ready ? <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading conversation…</div> : <>
-        {/* Only the reader's own scrolling stops the follow; the browser also scrolls when content above shrinks. */}
+        {/* Ignore scroll events caused by the transcript shrinking. */}
         <div className="relative flex min-h-0 flex-1 flex-col" onWheel={markUserScroll} onTouchMove={markUserScroll} onKeyDown={markUserScroll} onPointerDown={markUserScroll}>
         <ScrollArea className="flex-1" viewportClassName="overscroll-contain" viewportRef={viewportRef} onScroll={event => {
           const e = event.currentTarget
@@ -273,13 +286,24 @@ export default function ChatView({ conversationId, initialMessage, initialReques
           else if (performance.now() - userScrollAt.current < 1000) followRef.current = false
           setShowScrollDown(!followRef.current)
         }}>
-          <div ref={contentRef} data-timeline-root className="mx-auto w-full max-w-[740px] space-y-3 px-5 pt-4 pb-10">
+          <div ref={contentRef} data-timeline-root className="mx-auto w-full max-w-[740px] space-y-3 px-5 pt-4">
             {history.status === 'CanLoadMore' && <Button variant="ghost" size="sm" onClick={() => { followRef.current = false; history.loadMore(20) }}>Load earlier messages</Button>}
             {history.status === 'LoadingMore' && <p role="status" className="text-xs text-muted-foreground">Loading earlier messages…</p>}
             {items.length === 0 && <p className="py-20 text-center text-sm text-muted-foreground">Start with a port, a vessel, or a question.</p>}
-            {items.map(item => <div key={item.id}>{!!item.attachments?.length && <div className="mb-2 flex justify-end"><AttachmentChips files={item.attachments} /></div>}<Message id={item.id} role={item.role} segments={item.segments} streaming={item.streaming} interrupted={item.interrupted} startedAt={item.startedAt} endedAt={item.endedAt} formDisabled={running} onFormSubmit={(id, values, note) => answerForm(id, values, note, false)} onFormCancel={(id, note) => answerForm(id, {}, note, true)} /></div>)}
+            {items.map(({ attachments, ...item }) => (
+              <div key={item.id}>
+                {!!attachments?.length && <div className="mb-2 flex justify-end"><AttachmentChips files={attachments} /></div>}
+                <Message
+                  {...item}
+                  formDisabled={running}
+                  onWorkToggle={() => { followRef.current = false }}
+                  onFormSubmit={(id, values, note) => answerForm(id, values, note, false)}
+                  onFormCancel={(id, note) => answerForm(id, {}, note, true)}
+                />
+              </div>
+            ))}
             {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-            <div ref={bottomRef} />
+            <div ref={bottomRef} className="h-10" />
           </div>
         </ScrollArea>
         <PromptRail viewport={viewportRef} items={railItems} onNavigate={() => { followRef.current = false }} />
@@ -289,7 +313,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
           <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-10 bg-gradient-to-b from-transparent to-page" /><div className="relative mx-auto w-full max-w-[700px]">
             {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.</div>}
             <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
-            <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-3">Estimates come from bundled tariff schedules — confirm with the port authority before invoicing.</p>
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-3">Confirm estimates with the port authority before invoicing.</p>
             {confirmDelete && <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span>Delete this conversation and its messages?</span><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void remove()}>{deleting ? 'Deleting…' : 'Delete'}</Button><Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep conversation</Button></div>}
           </div>
         </div>

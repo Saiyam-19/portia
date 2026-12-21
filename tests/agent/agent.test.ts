@@ -106,6 +106,7 @@ describe("BerthwiseAgent with the mock model", () => {
     Object.assign(env.store, { artifactContent: async () => '# Contract\nAgreed pilotage: 12.50 USD per GRT.' });
     const { events, finished } = await turn(env, { conversationId: 'attachment-loop', message: 'Read my attachment', filesContext: { files: [file], removed: [] } });
     expect(events).toContainEqual(expect.objectContaining({ type: 'tool', name: 'bash', status: 'done' }));
+    expect(env.store.details.get(finished!.turnId)?.sources).toEqual([{ kind: 'attachment', title: 'Contract.pdf' }]);
     expect(finished?.status).toBe('completed');
     expect(finished?.segments.filter(segment => segment.type === 'text').map(segment => segment.type === 'text' ? segment.text : '').join('')).toContain('12.50 USD per GRT');
     expect(env.store.version).toBe(0);
@@ -144,10 +145,11 @@ describe("BerthwiseAgent with the mock model", () => {
     expect(ask.finished?.status).toBe("waiting");
     const form = ask.finished?.form;
     expect(form?.title).toBe("Voyage particulars");
+    expect(form?.fields).toContainEqual(expect.objectContaining({ name: "cargo_type", type: "select", required: true }));
     expect(ask.events).toContainEqual(expect.objectContaining({ type: "form" }));
     const answer = await turn(env, {
       conversationId: "c5", fxSessionId: ask.fxSessionId,
-      form: form!, formResponse: { title: form!.title, values: { vessel: "MV Test", grt: "30000", trade: "Foreign" }, cancelled: false },
+      form: form!, formResponse: { title: form!.title, values: { vessel: "MV Test", grt: "30000", cargo_type: "Dry bulk", trade: "Foreign" }, cancelled: false },
     });
     expect(answer.finished?.status).toBe("completed");
     const text = answer.finished?.segments.map(segment => segment.type === "text" ? segment.text : "").join("");

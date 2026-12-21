@@ -1,6 +1,6 @@
 # Berthwise
 
-Berthwise is a maritime port assistant for Indian ports and terminals. You ask it about port charges, berthing rules or pilotage, and it answers from the official tariffs and regulations. It works out charges with exact decimal arithmetic and cites the page each rate comes from.
+Berthwise is a maritime port assistant for Indian ports and terminals. You ask it about port charges, berthing rules or pilotage, and it answers from the official tariffs and regulations. It works out charges with exact decimal arithmetic and groups the sources consulted under each response.
 
 The marketing site is served at `/` and the app at `/dashboard`. `/chat` redirects to the app.
 
@@ -67,13 +67,13 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 
 ### Agent
 
-- **Sessions.** Each conversation is one libfx session (`src/lib/agent`). The session log is the source of truth for model history. Convex `turns` is a copy for display, written when a turn ends. Turns stream to the browser as NDJSON. After a reload, `/api/chat/stream` reconnects by replaying the running turn.
+- **Sessions.** Each conversation is one libfx session (`src/lib/agent`). The session log is the source of truth for model history. Convex `turns` stores the display copy. Tools save vessel particulars and consulted sources as they become available. The rest of the message is saved when the turn ends. Turns stream to the browser as NDJSON. After a reload, `/api/chat/stream` reconnects by replaying the running turn.
 - **Durability.** Locally, sessions live in `.fx/sessions`. On Vercel they run on Vercel Workflow, and `/api/libfx` takes the queue deliveries that continue a turn after a function stops ([vercel.json](vercel.json)). libfx allows one configuration per agent name in a process, so the agent is kept on `globalThis` (`src/lib/agent/server.ts`).
 - **Tools.** The tools are:
   - `bash`, which runs in a workspace for the conversation with the port documents mounted read-only under `/ports`
   - `calculate_charge_batch`, for decimal arithmetic
   - `search_vessels` and `get_vessel`
-  - `ask_user_input`, which shows a form and ends the turn; the answers arrive as the next prompt
+  - `ask_user_input`, which shows assumptions and asks for missing inputs, including cargo type and quantity for cargo calls. Answers arrive as the next prompt.
 - **Caching.** The system prompt and the tool list are identical on every request. Anything that varies (the date, memory, form answers, attachments) goes in a `<context>` block at the start of each user turn. History is therefore append-only, and every request reuses the cached prefix. The transport also handles these:
   - It keeps each conversation on one provider while its cache is warm.
   - It turns off provider data collection.
@@ -84,7 +84,7 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 
 ### Port documents
 
-`data/ports/<terminal>/` holds each terminal's official tariffs and regulations: the original PDF, a Markdown transcription made by hand, and the meaningful images from the PDF. The agent reads the Markdown and cites its `<!-- page N -->` markers. `src/lib/maritime/ports.ts` pins every mounted file by SHA-256. `scripts/ports/verify.ts` checks every number against the PDF's text layer.
+`data/ports/<terminal>/` holds each terminal's official tariffs and regulations: the original PDF, a Markdown transcription made by hand, and the meaningful images from the PDF. The agent uses `<!-- page N -->` markers to check rates. The sources control links to original documents when their headers include a URL. `src/lib/maritime/ports.ts` pins every mounted file by SHA-256. `scripts/ports/verify.ts` checks every number against the PDF's text layer.
 
 Where two documents overlap, the newer one applies. See [docs/codebase/port-documents.md](docs/codebase/port-documents.md) for the conventions, how overlaps are reconciled, and which terminals are still waiting for their original PDFs. The documents are reference schedules, not live tariff feeds.
 

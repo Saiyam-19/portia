@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { claimMemoryContext, consumeBudget, currentOwner, fail, ownedConversation, requireOwner } from "./lib/chat";
-import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, vSegment, vTurnStatus, vUsage } from "./validators";
+import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 import { vArtifactRef, vFilesContext } from './validators';
 import { artifactRef, ownedArtifact } from './lib/artifacts';
 import { MAX_CONVERSATION_FILES, MAX_TURN_ATTACHMENTS } from '../src/lib/artifacts/shared';
@@ -33,6 +33,7 @@ const turnView = v.object({
   formResponse: v.union(vFormResponse, v.null()),
   attachments: v.array(vArtifactRef),
   segments: v.array(vSegment),
+  details: v.optional(vTurnDetails),
   status: vTurnStatus,
   error: v.union(v.string(), v.null()),
   usage: v.union(vUsage, v.null()),
@@ -106,6 +107,7 @@ export const turns = query({
         formResponse: turn.formResponse ?? null,
         attachments: turn.attachments ?? [],
         segments: turn.segments,
+        details: turn.details,
         status: turn.status,
         error: turn.error ?? null,
         usage: turn.usage ?? null,

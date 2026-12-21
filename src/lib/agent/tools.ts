@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formInputSchema } from "../chat/contracts";
+import { formInputSchema, type ChatSource } from "../chat/contracts";
 import { calculateChargeBatch, chargeCalculationsSchema } from "../maritime/calculator-batch";
 import { getVessel, searchVessels } from "../maritime/vessels";
 import { FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
@@ -7,7 +7,7 @@ import type { AgentStore } from "./store";
 import { conversationWorkspace } from "./workspace";
 
 /** What every tool call of a session receives as `context`, set when the route opens the session. */
-export type ToolScope = { ownerId: string; conversationId: string };
+export type ToolScope = { turnId: string; ownerId: string; conversationId: string };
 
 type ToolContext = { signal: AbortSignal; executionId: string; sessionId: string; context?: unknown };
 type HostTool = {
@@ -28,13 +28,14 @@ function schema(type: z.ZodType) {
 
 function scope(context: ToolContext): ToolScope {
   const value = context.context as Partial<ToolScope> | undefined;
-  if (typeof value?.ownerId !== "string" || typeof value.conversationId !== "string") throw new Error("This session has no conversation scope.");
-  return { ownerId: value.ownerId, conversationId: value.conversationId };
+  if (typeof value?.turnId !== "string" || typeof value.ownerId !== "string" || typeof value.conversationId !== "string") throw new Error("This session has no conversation scope.");
+  return { turnId: value.turnId, ownerId: value.ownerId, conversationId: value.conversationId };
 }
 
 const bashInput = z.object({ command: z.string().min(1).max(16 * 1024) }).strict();
 const calculationInput = z.object({ calculations: chargeCalculationsSchema }).strict();
 const searchInput = z.object({ query: z.string().min(1).max(160), limit: z.number().int().min(1).max(50).default(5) }).strict();
+const vesselSource: ChatSource = { kind: "vessel", title: "VesselAPI" };
 const vesselInput = z.object({ id: z.string().min(1).max(20), id_type: z.enum(["imo", "mmsi"]).default("imo") }).strict();
 
 export const FORM_TOOL = "ask_user_input" satisfies keyof typeof TOOL_DESCRIPTIONS;
@@ -54,9 +55,10 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
       writes: true,
       async execute(input, context) {
         const { command } = bashInput.parse(input);
-        const { ownerId, conversationId } = scope(context);
+        const { ownerId, conversationId, turnId } = scope(context);
         const workspace = await conversationWorkspace(deps.store, conversationId, ownerId);
         const result = await workspace.bash(command, context.signal);
+        if (result.sources) await deps.store.recordDetails(turnId, result.sources);
         const parts = [result.stdout];
         if (result.stderr) parts.push(`[stderr]\n${result.stderr}`);
         if (result.exitCode !== 0) parts.push(`[exit code ${result.exitCode}]`);
@@ -79,9 +81,12 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
       description: TOOL_DESCRIPTIONS.search_vessels,
       inputSchema: schema(searchInput),
       idempotent: true,
-      execute(input, context) {
+      async execute(input, context) {
         const { query, limit } = searchInput.parse(input);
-        return searchVessels(query, limit, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
+        const result = await searchVessels(query, limit, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
+        if (typeof result === "string") return result;
+        await deps.store.recordDetails(scope(context).turnId, [vesselSource]);
+        return result.matches;
       },
     },
     {
@@ -89,9 +94,13 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
       description: TOOL_DESCRIPTIONS.get_vessel,
       inputSchema: schema(vesselInput),
       idempotent: true,
-      execute(input, context) {
+      async execute(input, context) {
         const { id, id_type } = vesselInput.parse(input);
-        return getVessel(id, id_type, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
+        const vessel = await getVessel(id, id_type, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
+        if (typeof vessel !== "string" && vessel.fields.length) {
+          await deps.store.recordDetails(scope(context).turnId, [vesselSource], vessel);
+        }
+        return vessel;
       },
     },
     {

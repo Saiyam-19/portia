@@ -1,7 +1,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { FormDefinition } from "../chat/contracts";
+import type { ChatSource, FormDefinition, VesselDetails } from "../chat/contracts";
 import type { MountedArtifact } from '../artifacts/shared';
 
 export type Segment =
@@ -34,6 +34,7 @@ export type WorkspaceCommit = {
 /** Everything the agent runtime reads from or writes to the app's database. */
 export interface AgentStore {
   attachSession(turnId: string, fxSessionId: string): Promise<void>;
+  recordDetails(turnId: string, sources: ChatSource[], vessel?: VesselDetails): Promise<void>;
   finishTurn(turn: FinishedTurn): Promise<void>;
   markCompacted(fxSessionId: string): Promise<void>;
   runningTurn(fxSessionId: string): Promise<{ turnId: string; requestId: string } | null>;
@@ -50,6 +51,9 @@ export function convexStore(options: { convexUrl: string; secret: string }): Age
   const conversationId = (id: string) => id as Id<"conversations">;
   return {
     async attachSession(id, fxSessionId) { await client.mutation(api.agent.attachSession, { secret, turnId: turnId(id), fxSessionId }); },
+    async recordDetails(id, sources, vessel) {
+      await client.mutation(api.agent.recordDetails, { secret, turnId: turnId(id), sources, vessel });
+    },
     async finishTurn(turn) {
       await client.mutation(api.agent.finishTurn, { secret, ...turn, turnId: turnId(turn.turnId) });
     },

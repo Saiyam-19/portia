@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vArtifactRef, vConversationState, vForm, vFormResponse, vModelAlias, vSegment, vTurnStatus, vUsage } from "./validators";
+import { vArtifactRef, vConversationState, vForm, vFormResponse, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 
 export default defineSchema({
   conversations: defineTable({
@@ -34,6 +34,7 @@ export default defineSchema({
     formResponse: v.optional(vFormResponse),
     attachments: v.optional(v.array(vArtifactRef)),
     segments: v.array(vSegment),
+    details: v.optional(vTurnDetails),
     status: vTurnStatus,
     error: v.optional(v.string()),
     usage: v.optional(vUsage),
