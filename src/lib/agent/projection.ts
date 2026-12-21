@@ -1,3 +1,4 @@
+import { publicAnswer } from '../../../convex/lib/publicChat';
 import { formInputSchema, type FormDefinition, type PublicEvent } from "../chat/contracts";
 import type { FinishedTurn, Segment } from "./store";
 import { FORM_TOOL } from "./tools";
@@ -36,6 +37,7 @@ export class TurnFold {
   end: Omit<FinishedTurn, "turnId" | "segments" | "usage"> | undefined;
   private readonly formInputs = new Map<string, unknown>();
   private epoch = 0;
+  private pending = "";
 
   constructor(readonly messageId: string) {}
 
@@ -46,21 +48,32 @@ export class TurnFold {
       if (line.epoch < this.epoch) return [];
       this.epoch = line.epoch;
     }
+    // Reasoning may quote private material. Publish only tool status and answers.
+    if (line.type === "reasoning_delta") return [];
+    if (line.type === "text_delta") {
+      const chunk = line.delta ?? "";
+      this.pending += chunk;
+      // Wait for the end of a word so a split path or link cannot leak.
+      let end = chunk.length;
+      while (end && !/\s/.test(chunk[end - 1])) end--;
+      return end ? this.flush(this.pending.length - chunk.length + end) : [];
+    }
+    if (line.type !== "tool_start" && line.type !== "tool_end" && line.type !== "turn_end") return [];
+    return [...this.flush(this.pending.length), ...this.transition(line)];
+  }
+
+  private flush(length: number): PublicEvent[] {
+    if (!length) return [];
+    const delta = publicAnswer(this.pending.slice(0, length));
+    this.pending = this.pending.slice(length);
+    const last = this.segments.at(-1);
+    if (last?.type === "text") last.text += delta;
+    else this.segments.push({ type: "text", text: delta });
+    return [{ type: "text", delta }];
+  }
+
+  private transition(line: StreamLine): PublicEvent[] {
     switch (line.type) {
-      case "text_delta": {
-        if (!line.delta) return [];
-        const last = this.segments.at(-1);
-        if (last?.type === "text") last.text += line.delta;
-        else this.segments.push({ type: "text", text: line.delta });
-        return [{ type: "text", delta: line.delta }];
-      }
-      case "reasoning_delta": {
-        if (!line.delta) return [];
-        const last = this.segments.at(-1);
-        if (last?.type === "reasoning") last.text += line.delta;
-        else this.segments.push({ type: "reasoning", text: line.delta });
-        return [{ type: "reasoning", delta: line.delta }];
-      }
       case "tool_start": {
         if (!line.id || !line.name) return [];
         if (line.name === FORM_TOOL) this.formInputs.set(line.id, line.input);

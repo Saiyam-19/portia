@@ -95,7 +95,7 @@ export default function ArtifactsView() {
         {files.status === 'LoadingMore' && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading more files…</p>}
       </div>
     </ScrollArea>
-    <FileDialog open={uploadOpen} onOpenChange={open => { if (!upload.busy) setUploadOpen(open) }} title="Upload files" description="Uploaded files and their text views can be opened by anyone with their file link."
+    <FileDialog open={uploadOpen} onOpenChange={open => { if (!upload.busy) setUploadOpen(open) }} title="Upload files" description="Files and text views are encrypted and private to your account."
       footer={<div className="flex items-center gap-2">
         {upload.error ? <p role="alert" className="min-w-0 flex-1 text-xs artifact-error">{upload.error}</p> : <p className="min-w-0 flex-1 text-xs text-ink-3">Up to {MAX_TURN_ATTACHMENTS} files at a time.</p>}
         <Button variant="ghost" size="sm" disabled={upload.busy} onClick={() => setUploadOpen(false)}>Close</Button>
@@ -112,7 +112,7 @@ export default function ArtifactsView() {
     </FileDialog>
     <FileDialog open={!!preview} onOpenChange={open => { if (!open) { previewRequest.current?.abort(); setPreview(null) } }} title={preview?.name ?? 'File preview'} description="Text view used by Berthwise. Download the original to check its layout and figures.">
       {previewLoading ? <p role="status" className="py-10 text-center text-sm text-ink-3">Loading text view…</p> : previewError ? <p role="alert" className="text-sm artifact-error">{previewError}</p> : <Markdown content={markdown} />}
-      {preview && <a className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-accent-ink underline underline-offset-4" href={`/api/artifacts/${preview.id}`} target="_blank" rel="noreferrer"><Download className="size-3.5" />Open original</a>}
+      {preview && <a className="mt-4 inline-flex items-center gap-1.5 text-[13px] text-accent-ink underline underline-offset-4" href={`/api/artifacts/${preview.id}`} target="_blank" rel="noreferrer"><Download className="size-3.5" />Download original</a>}
     </FileDialog>
     <FileDialog open={!!editing} onOpenChange={open => { if (!open && !busyId) setEditing(null) }} title="Rename file" description="Change the display name. The original contents stay the same.">
       <form onSubmit={event => { event.preventDefault(); void saveName() }}><label className="block text-xs font-medium text-ink-2" htmlFor="artifact-name">Filename</label><input id="artifact-name" autoFocus required maxLength={180} value={name} onChange={event => setName(event.target.value)} className="mt-1.5 h-8 w-full rounded-control bg-field px-2.5 text-[13px] text-ink shadow-hairline outline-none focus:ring-2 focus:ring-accent" />{error && <p role="alert" className="mt-3 text-sm artifact-error">{error}</p>}<div className="mt-4 flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" disabled={!!busyId} onClick={() => setEditing(null)}>Cancel</Button><Button type="submit" variant="primary" size="sm" disabled={!!busyId || !name.trim()}>{busyId ? 'Saving…' : 'Save name'}</Button></div></form>
@@ -139,7 +139,7 @@ export function ArtifactRow({ file, busy, onPreview, onRename, onReplace, onDele
     <span role={processing ? 'status' : undefined} className={`flex shrink-0 items-center gap-1.5 text-xs ${file.status === 'error' ? 'artifact-error' : 'text-ink-3'}`}>{processing && <Loader2 className="size-3 animate-spin motion-reduce:animate-none" />}{file.status === 'ready' ? 'Ready' : processing ? 'Preparing text view' : deleting ? 'Deletion pending' : file.status === 'uploading' ? 'Upload pending' : 'Needs retry'}</span>
     <div className="ml-auto flex shrink-0 items-center gap-1">
       {file.hasOriginal && (file.status === 'error' || (processing && (file.updatedAt < openedAt - 300_000 || retryRevision === file.updatedAt))) && <Button variant="ghost" size="xs" disabled={busy} onClick={onRetry}>Retry</Button>}
-      {!deleting && file.hasOriginal && <Tooltip label="Open original"><a aria-label={`Open ${file.name}`} href={`/api/artifacts/${file.id}`} target="_blank" rel="noreferrer" className="flex size-6 items-center justify-center rounded-[7px] text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"><Download className="size-3.5" /></a></Tooltip>}
+      {!deleting && file.hasOriginal && <Tooltip label="Download original"><a aria-label={`Download ${file.name}`} href={`/api/artifacts/${file.id}`} target="_blank" rel="noreferrer" className="flex size-6 items-center justify-center rounded-[7px] text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"><Download className="size-3.5" /></a></Tooltip>}
       <Tooltip label="Rename"><Button variant="ghost" size="icon-xs" aria-label={`Rename ${file.name}`} disabled={busy || deleting} onClick={onRename}><Pencil /></Button></Tooltip>
       <Tooltip label="Replace file"><Button variant="ghost" size="icon-xs" aria-label={`Replace ${file.name}`} disabled={busy || processing || deleting} onClick={onReplace}><RefreshCw /></Button></Tooltip>
       <Tooltip label={deleting ? 'Retry deletion' : 'Delete'}><Button variant="ghost" size="icon-xs" aria-label={`Delete ${file.name}`} disabled={busy} onClick={onDelete}><Trash2 /></Button></Tooltip>

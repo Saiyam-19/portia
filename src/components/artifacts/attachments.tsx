@@ -43,7 +43,7 @@ export function AttachmentPicker({ open, onOpenChange, selected, onAttach }: { o
     const saved = await uploader.upload(files)
     setDraft(current => [...current, ...saved.filter(file => !current.some(item => item.id === file.id))].slice(0, MAX_TURN_ATTACHMENTS))
   }
-  return <FileDialog open={open} onOpenChange={onOpenChange} title="Attach files" description={`Choose files or upload new ones. Uploaded files are accessible to anyone with their link. Up to ${MAX_TURN_ATTACHMENTS} per message.`}
+  return <FileDialog open={open} onOpenChange={onOpenChange} title="Attach files" description={`Choose files or upload new ones. Only your account can open your files. Up to ${MAX_TURN_ATTACHMENTS} per message.`}
     toolbar={<div className="flex gap-2">
       <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline"><Search className="size-3.5" aria-hidden="true" /><input autoFocus aria-label="Search uploaded files" placeholder="Search your files" value={search} onChange={event => setSearch(event.target.value)} maxLength={180} className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-2" /></label>
       <input ref={input} type="file" multiple accept={ARTIFACT_ACCEPT} className="hidden" aria-label="Upload attachments" onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = '' }} />

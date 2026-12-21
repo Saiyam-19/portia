@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formInputSchema, type ChatSource } from "../chat/contracts";
+import { formInputSchema } from "../chat/contracts";
 import { calculateChargeBatch, chargeCalculationsSchema } from "../maritime/calculator-batch";
 import { getVessel, searchVessels } from "../maritime/vessels";
 import { FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
@@ -35,7 +35,6 @@ function scope(context: ToolContext): ToolScope {
 const bashInput = z.object({ command: z.string().min(1).max(16 * 1024) }).strict();
 const calculationInput = z.object({ calculations: chargeCalculationsSchema }).strict();
 const searchInput = z.object({ query: z.string().min(1).max(160), limit: z.number().int().min(1).max(50).default(5) }).strict();
-const vesselSource: ChatSource = { kind: "vessel", title: "VesselAPI" };
 const vesselInput = z.object({ id: z.string().min(1).max(20), id_type: z.enum(["imo", "mmsi"]).default("imo") }).strict();
 
 export const FORM_TOOL = "ask_user_input" satisfies keyof typeof TOOL_DESCRIPTIONS;
@@ -85,7 +84,6 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
         const { query, limit } = searchInput.parse(input);
         const result = await searchVessels(query, limit, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
         if (typeof result === "string") return result;
-        await deps.store.recordDetails(scope(context).turnId, [vesselSource]);
         return result.matches;
       },
     },
@@ -98,7 +96,7 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
         const { id, id_type } = vesselInput.parse(input);
         const vessel = await getVessel(id, id_type, { fetchImpl: deps.fetchImpl, abortSignal: context.signal });
         if (typeof vessel !== "string" && vessel.fields.length) {
-          await deps.store.recordDetails(scope(context).turnId, [vesselSource], vessel);
+          await deps.store.recordDetails(scope(context).turnId, [], vessel);
         }
         return vessel;
       },

@@ -7,6 +7,7 @@ import { hasServerSecret, portiaEnabled } from "./lib/gate";
 import { contentHash, memorySetError, notesError } from "./lib/memory";
 import { vForm, vMemoryFile, vSegment, vUsage } from "./validators";
 import { vArtifactRef, vChatSource, vVesselDetails } from './validators';
+import { uploadSources } from './lib/publicChat';
 import { artifactRef, conversationArtifacts } from './lib/artifacts';
 
 /**
@@ -46,7 +47,7 @@ export const recordDetails = mutation({
     const turn = await ctx.db.get(turnId);
     if (turn?.status !== "running") return null;
     const details = turn.details ?? { sources: [], vessels: [] };
-    const unique = new Map([...details.sources, ...sources].map(source => [source.url ?? `${source.kind}:${source.title}`, source]));
+    const unique = new Map(uploadSources([...details.sources, ...sources]).map(source => [source.url ?? `${source.kind}:${source.title}`, source]));
     if (unique.size === details.sources.length && !vessel) return null;
     details.sources = [...unique.values()];
     if (vessel) {

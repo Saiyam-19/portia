@@ -84,6 +84,8 @@ describe("BerthwiseAgent with the mock model", () => {
     expect(finished?.status).toBe("completed");
     const text = finished?.segments.filter(segment => segment.type === "text").map(segment => segment.type === "text" ? segment.text : "").join("");
     expect(text).toContain("jawahar-nehru-port-authority-jnpa");
+    expect(text).not.toMatch(/\/ports\/|\.md\b/);
+    expect(env.store.details.get(finished!.turnId)?.sources ?? []).toEqual([]);
     expect(finished?.usage?.modelCalls).toBe(2);
   });
 
@@ -106,7 +108,7 @@ describe("BerthwiseAgent with the mock model", () => {
     Object.assign(env.store, { artifactContent: async () => '# Contract\nAgreed pilotage: 12.50 USD per GRT.' });
     const { events, finished } = await turn(env, { conversationId: 'attachment-loop', message: 'Read my attachment', filesContext: { files: [file], removed: [] } });
     expect(events).toContainEqual(expect.objectContaining({ type: 'tool', name: 'bash', status: 'done' }));
-    expect(env.store.details.get(finished!.turnId)?.sources).toEqual([{ kind: 'attachment', title: 'Contract.pdf' }]);
+    expect(env.store.details.get(finished!.turnId)?.sources).toEqual([{ kind: 'attachment', title: 'Contract.pdf', url: '/api/artifacts/attachedfile' }]);
     expect(finished?.status).toBe('completed');
     expect(finished?.segments.filter(segment => segment.type === 'text').map(segment => segment.type === 'text' ? segment.text : '').join('')).toContain('12.50 USD per GRT');
     expect(env.store.version).toBe(0);

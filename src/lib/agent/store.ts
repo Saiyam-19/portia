@@ -40,7 +40,7 @@ export interface AgentStore {
   runningTurn(fxSessionId: string): Promise<{ turnId: string; requestId: string } | null>;
   workspaceState(conversationId: string, ownerId: string): Promise<WorkspaceState | null>;
   commitWorkspace(commit: WorkspaceCommit): Promise<{ ok: true; version: number } | { ok: false; reason: string }>;
-  artifactContent?(key: string): Promise<string>;
+  artifactContent?(key: string, ownerId: string): Promise<string>;
 }
 
 /** Convex over HTTP, authorized by the server secret: tools and queue workers run without a user session. */
@@ -60,9 +60,9 @@ export function convexStore(options: { convexUrl: string; secret: string }): Age
     async markCompacted(fxSessionId) { await client.mutation(api.agent.markCompacted, { secret, fxSessionId }); },
     async runningTurn(fxSessionId) { return await client.query(api.agent.runningTurn, { secret, fxSessionId }); },
     async workspaceState(id, ownerId) { return await client.query(api.agent.workspaceState, { secret, conversationId: conversationId(id), ownerId }); },
-    async artifactContent(key) {
+    async artifactContent(key, ownerId) {
       const { readStoredMarkdown } = await import('../artifacts/storage');
-      return readStoredMarkdown(key);
+      return readStoredMarkdown(ownerId, key);
     },
     async commitWorkspace(commit) {
       return await client.mutation(api.agent.commitWorkspace, { secret, ...commit, conversationId: conversationId(commit.conversationId) });

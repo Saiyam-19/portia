@@ -91,7 +91,7 @@ function scriptForUser(message: Message): Reply {
   if (imo) return { tool: { name: "get_vessel", arguments: { id: imo[0], id_type: "imo" } } };
   if (/\b(vessel|ship)\b/.test(lower)) return { tool: { name: "search_vessels", arguments: { query: text.replace(/.*\b(vessel|ship)\b\s*/i, "").slice(0, 80) || "ever given", limit: 3 } } };
   if (/\b(port|tariff|berth|jnpa|mumbai)\b/.test(lower)) {
-    return { tool: { name: "bash", arguments: { command: "ls /ports && grep -ril 'berth hire' /ports | head -5" } } };
+    return { tool: { name: "bash", arguments: { command: "ls -d /ports/*/ | cut -d/ -f3" } } };
   }
   if (/\blong\b/.test(lower)) {
     return { text: `Here is a deliberately long mock answer.\n\n${Array.from({ length: 60 }, (_, index) => `${index + 1}. Mock paragraph about port operations, pilotage, berth hire and anchorage charges.`).join("\n")}` };
