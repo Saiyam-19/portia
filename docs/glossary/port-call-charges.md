@@ -1,0 +1,16 @@
+# Charges by location and lighthouse dues
+
+## Berthing location
+
+Resolve the location to the most specific dock, pier, berth or terminal that affects the requested charges. Ask for the missing location in the form if the call details leave multiple applicable rates. Show the selected location in the estimate. If the location is undecided, show alternatives or a partial estimate and identify which charges remain open.
+
+- [Mumbai](../../data/ports/mumbai/mumbai-sor-2026-05.md#L268) distinguishes docks, stream and Jawahar Dweep or Pir Pau for cargo pilotage. [Berth hire](../../data/ports/mumbai/mumbai-sor-2026-05.md#L740) separates Indira Dock and its group from Prince’s and Victoria Docks. Check [pier dues](../../data/ports/mumbai/mumbai-sor-2026-05.md#L867) for Jawahar Dweep and Pir Pau and [wharfage](../../data/ports/mumbai/mumbai-sor-2026-05.md#L1175) for the individual pier.
+- [Jaigarh](../../data/ports/jaigarh/jaigarh-tariff-2026-05.md#L12) distinguishes mechanized bulk, non-mechanized bulk, LPG/chemical and container berths. At JNPA check the specific terminal’s schedule alongside the port-wide rules.
+
+## Lighthouse dues
+
+Marine Aids to Navigation Dues are a national charge. Include a separate line in every full Indian port-call estimate, even if the amount due is zero. Some legacy files call the same table “Lighterage”. Count the dues only once, separately from port dues and cargo transfer services.
+
+- The [national notification](../../data/ports/lighthouse-dues.md#L1) applies from 1 September 2022. Foreign-going non-container ships use registered net tonnage at ₹7.50 per NT. Foreign-going container ships use registered vessel TEU at ₹85 per TEU. Gross tonnage and cargo handled cannot substitute for these particulars. Apply the notification’s nil categories, including qualifying coastal vessels.
+- Check [rule 5(4)](https://dgll.nic.in/sites/default/files/2022-12/236034_Accounting%20and%20Financial%20Powers%20Rules.pdf#page=34). Payment covers the vessel for 30 days from when dues became payable. Use the receipt’s validity when available. A covered call incurs no new dues, even at another Indian port. For a budget estimate with no payment history, disclose the assumption that there is no valid receipt. If an earlier payment is mentioned, resolve coverage before adding a new charge.
+- The [DGLL guidance](https://www.dgll.nic.in/faqs) confirms vessel registration details, the effective date and 18% GST. Show tax separately unless excluded. Apply GST once and keep INR separate from other currencies until an exchange rate is known.
