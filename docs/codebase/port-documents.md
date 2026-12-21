@@ -2,7 +2,7 @@
 
 Official tariffs and regulations (scales of rates, notifications) that the chat agent reads under `/ports/<terminal>/`. They are the evidence behind every charge, so the Markdown must match the official PDF exactly. They are transcribed by hand, never by an LLM API at runtime or upload time.
 
-See [Mooring and pilotage](../glossary/mooring-and-pilotage.md) for how the agent counts operations and handles ambiguous billing units. Keep estimating assumptions in the agent instructions and preserve the original wording in the transcriptions.
+See [Mooring and pilotage](../glossary/mooring-and-pilotage.md) for how the agent counts operations and handles ambiguous billing units. Keep general estimating rules in the agent instructions (`src/lib/prompts.ts`), port-specific ones in that port's [estimating notes](#estimating-notes), and preserve the original wording in the transcriptions.
 
 [Berthing location and lighthouse dues](../glossary/port-call-charges.md) apply across port folders. National schedules live directly under `data/ports/`. Loading the workspace mounts them once alongside the port folders. Only folders are offered as ports.
 
@@ -13,11 +13,23 @@ data/ports/<terminal-slug>/
   <doc>.pdf               original, as published (SHA-256 recorded in the Markdown header)
   <doc>.md                hand transcription, mounted for the agent
   <doc>.p<page>-<n>.jpg   meaningful images from the PDF (logos, photos, stamps, image-drawn tables), linked from <doc>.md
+  estimating-notes.md     optional: Berthwise's own notes on applying this terminal's documents, mounted for the agent
 ```
 
 `src/lib/maritime/ports.ts` pins every mounted `.md` by SHA-256 (`PORT_ASSET_MANIFEST`). Only `.md` files are bundled into the agent routes (`next.config.ts`).
 
 Terminals still on unverified legacy copies (no original yet): `bpcl-cargo-jetty`, `bpcl-liquid-cargo-jetty`, `ictpl`, `konkan-lng-ltd`, `ranpar-finolex`, `redi`, `mumbai-cruise-terminal`.
+
+## Estimating notes
+
+`estimating-notes.md` is the one file in a terminal folder that Berthwise writes rather than transcribes. It tells the agent how that terminal's documents apply: which charges depend on the berthing location, how pilotage, towage and mooring are bundled, and what to assume where a document is silent. The agent instructions tell it to read the file before pricing anything at that terminal and to treat it as part of its instructions.
+
+- Write one only when a terminal needs guidance that the general rules in `src/lib/prompts.ts` do not give. Mumbai, JNPA, Jaigarh and Ranpar-Finolex have one today.
+- State structure and assumptions, never rates. Rates are read from the transcriptions, so a note cannot go stale when a tariff is re-issued with new figures.
+- Name charges in plain words, without the document's item or section numbers. The agent keeps those out of its replies, and notes that use them pull them back in.
+- The business rules come from the glossary. When a rule changes, update the glossary first and then the notes that apply it.
+- The file is pinned in `PORT_ASSET_MANIFEST` like every mounted document, so update its SHA-256 there after each edit (`sha256sum data/ports/<terminal>/estimating-notes.md`). `tests/maritime/port-assets.test.ts` fails on a mismatch.
+- The notes stay internal, like the transcriptions. `convex/lib/publicChat.ts` scrubs the file name from answers.
 
 ## Markdown conventions
 
