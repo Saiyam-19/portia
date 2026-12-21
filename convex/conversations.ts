@@ -156,6 +156,18 @@ export const update = mutation({
   },
 });
 
+/** Replaces a new chat's stand-in title with a generated one, unless the user has renamed it since. */
+export const applyGeneratedTitle = mutation({
+  args: { conversationId: v.id("conversations"), placeholder: v.string(), title: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const conversation = await ownedConversation(ctx, args.conversationId, await requireOwner(ctx));
+    const title = args.title.trim();
+    if (conversation.title === args.placeholder && title && title.length <= 120) await ctx.db.patch(conversation._id, { title });
+    return null;
+  },
+});
+
 /**
  * Removes the conversation and its projection. Saved memories are the user's and
  * survive. The libfx session cannot be deleted through its API; dropping the only
@@ -186,6 +198,8 @@ const claimResult = v.object({
   formResponse: v.union(vFormResponse, v.null()),
   memoryContext: v.union(vMemoryContext, v.null()),
   filesContext: v.union(vFilesContext, v.null()),
+  /** The stand-in title this claim gave a new chat, until a generated one replaces it. */
+  titlePlaceholder: v.union(v.string(), v.null()),
 });
 
 /**
@@ -218,7 +232,7 @@ export const claimTurn = mutation({
       return {
         replayed: true, turnId: prior._id, requestId: prior.requestId, conversationId: conversation._id, ownerId,
         fxSessionId: conversation.fxSessionId ?? null, modelAlias: conversation.modelAlias, status: prior.status,
-        message: null, form: null, formResponse: prior.formResponse ?? null, memoryContext: null, filesContext: null,
+        message: null, form: null, formResponse: prior.formResponse ?? null, memoryContext: null, filesContext: null, titlePlaceholder: null,
       };
     }
     if (conversation.state === "running") fail("BUSY", "A response is still running in this conversation.");
@@ -267,6 +281,8 @@ export const claimTurn = mutation({
     await consumeBudget(ctx, ownerId, "run");
     const memoryContext = await claimMemoryContext(ctx, conversation);
     const now = Date.now();
+    // Only a typed first message is worth titling; an attachments-only one keeps its stand-in.
+    const titlePlaceholder = conversation.nextOrder === 0 && args.message?.trim() ? titleFrom(args.message) : null;
     const prompt = message ?? (formResponse!.cancelled ? `Dismissed: ${formResponse!.title}` : `Submitted: ${formResponse!.title}`);
     const turnId = await ctx.db.insert("turns", {
       conversationId: conversation._id, ownerId, requestId: args.requestId, order: conversation.nextOrder,
@@ -281,13 +297,13 @@ export const claimTurn = mutation({
       updatedAt: now,
       artifactIds: available.map(file => file!._id),
       artifactSeen: ready,
-      ...(conversation.nextOrder === 0 && message ? { title: titleFrom(message) } : {}),
+      ...(conversation.nextOrder === 0 && message ? { title: titlePlaceholder ?? titleFrom(message) } : {}),
     });
     await ctx.scheduler.runAfter(TURN_EXPIRY_MS, internal.agent.expireTurn, { turnId });
     return {
       replayed: false, turnId, requestId: args.requestId, conversationId: conversation._id, ownerId,
       fxSessionId: conversation.fxSessionId ?? null, modelAlias: conversation.modelAlias, status: "running" as const,
-      message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext,
+      message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext, titlePlaceholder,
     };
   },
 });
