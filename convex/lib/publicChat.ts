@@ -15,5 +15,5 @@ export function publicAnswer(text: string) {
   return text
     .replace(/(?:data)?\/ports\/\S+/gi, '[private reference]')
     .replace(/https?:\/\/\S+/gi, url => /\.(?:pdf|md)\b|\/WriteReadData\//i.test(url) ? '[private reference]' : url)
-    .replace(/\b(?:[\w-]+-\d{4}-\d{2}|tarrifs|lighthouse-dues|lighterage)\.(?:md|pdf)\b/gi, '[private reference]')
+    .replace(/\b(?:[\w-]+-\d{4}-\d{2}|tarrifs|lighthouse-dues|lighterage|estimating-notes)\.(?:md|pdf)\b/gi, '[private reference]')
 }
