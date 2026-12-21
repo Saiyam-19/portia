@@ -35,7 +35,7 @@ const CONTEXT_WINDOW: Record<LlmProvider, number> = { openrouter: 400_000, anthr
 export function contextLimits(env: Env = process.env) {
   const max = CONTEXT_WINDOW[llmProvider(env)];
   const override = Number(env.PORTIA_CONTEXT_WINDOW);
-  const contextWindow = Number.isInteger(override) && override >= 8_000 ? Math.min(override, max) : max;
+  const contextWindow = Number.isInteger(override) && override >= 16_000 ? Math.min(override, max) : max;
   const maxOutputTokens = Math.min(25_000, Math.floor(contextWindow / 4));
   return { contextWindow, maxOutputTokens, compactAt: Math.floor(0.8 * (contextWindow - maxOutputTokens)) };
 }
