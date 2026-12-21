@@ -35,6 +35,13 @@ export const PORT_ASSET_MANIFEST: Record<string, string> = {
 const VERIFICATION_MARKERS = /<!-- (?:\/?visual|text-layer: [\s\S]*?) -->/g;
 /** Passages a newer or more specific document replaces stay in the transcription but are not shown to the agent. */
 const OMITTED = /<!-- omitted: ([\s\S]*?) -->[\s\S]*?<!-- \/omitted -->/g;
+/**
+ * What the agent reads where a passage was cut, so a gap never looks like a missing rule. The transcriber's reason
+ * names files, pages and sections, which stay out of model context: only whether it points at another document survives.
+ */
+const omittedNote = (reason: string) => reason.includes(".md")
+  ? "*[Passage omitted: another document in this folder covers this subject and takes precedence. Read the rule there.]*"
+  : "*[Passage omitted: this document repeats or replaces it elsewhere.]*";
 
 export const SUPPORTED_PORTS = [...new Set(
   // National schedules live at the root and are not port choices.
@@ -52,7 +59,7 @@ export async function loadPortTariffDocuments(slug?: string): Promise<{ path: st
     if (actualHash !== expectedHash) throw new Error(`Tariff asset checksum mismatch: ${relative}`);
     // Visual-check and text-layer markers only serve verification (scripts/ports/verify.ts); page markers stay for citations.
     // Keep publisher URLs, original filenames and verification notes out of model context.
-    const body = contents.toString("utf8").replace(OMITTED, "").replace(VERIFICATION_MARKERS, "")
+    const body = contents.toString("utf8").replace(OMITTED, (_, reason: string) => omittedNote(reason)).replace(VERIFICATION_MARKERS, "")
       .replace(/^> (?:Issuer|Original):.*$/gm, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
     return { path: `/ports/${relative}`, contents: body };
   }));
