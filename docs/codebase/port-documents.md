@@ -2,6 +2,8 @@
 
 Official tariffs and regulations (scales of rates, notifications) that the chat agent reads under `/ports/<terminal>/`. They are the evidence behind every charge, so the Markdown must match the official PDF exactly. They are transcribed by hand, never by an LLM API at runtime or upload time.
 
+See [Mooring and pilotage](../glossary/mooring-and-pilotage.md) for how the agent counts operations and handles ambiguous billing units. Keep estimating assumptions in the agent instructions and preserve the original wording in the transcriptions.
+
 ## Layout
 
 ```
