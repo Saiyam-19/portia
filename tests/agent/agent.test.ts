@@ -169,7 +169,7 @@ describe("BerthwiseAgent with the mock model", () => {
   });
 
   it("compacts a long conversation and flags the memory refresh", async () => {
-    const env = setup({ PORTIA_CONTEXT_WINDOW: "8000" });
+    const env = setup({ PORTIA_CONTEXT_WINDOW: "16000" });
     let fxSessionId: string | null = null;
     for (let index = 0; index < 8 && !env.store.compacted.length; index++) {
       const result = await turn(env, { conversationId: "c7", fxSessionId, message: `Give me a long answer, part ${index}.` });

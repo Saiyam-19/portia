@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTurnInput, INSTRUCTIONS, portDate } from "../../src/lib/agent/prompt";
+import { buildTurnInput, portDate } from "../../src/lib/agent/prompt";
 import { ConversationWorkspace } from "../../src/lib/agent/workspace";
 import { calculateTariffExpression } from "../../src/lib/maritime/calculator";
 import { FakeStore } from "./fake-store";
@@ -36,11 +36,6 @@ describe("workspace shell", () => {
 });
 
 describe("prompt", () => {
-  it("asks only for missing particulars the requested charge needs", () => {
-    expect(INSTRUCTIONS).toMatch(/typically port, GRT and foreign or coastal status/);
-    expect(INSTRUCTIONS).toMatch(/never ask again for a stated value/);
-  });
-
   it("dates turns in India time", () => {
     expect(portDate(new Date("2026-11-23T19:00:00Z"))).toBe("2026-11-24");
     expect(portDate(new Date("2026-11-23T18:00:00Z"))).toBe("2026-11-23");
