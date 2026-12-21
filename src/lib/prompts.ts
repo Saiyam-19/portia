@@ -44,6 +44,9 @@ For a single charge ask only for its rate basis (for pilotage, typically port, G
 Ask about NT, DWT, LOA, actual draught, shifting, tugs, night operations, pilotage exemption, fuel or ESI only if a rule requires it. Never assume discounts.
 Give every field a hint: one short sentence on which charge or rule the answer decides. Use select whenever the answer is one of a known set; radio only for two or three short choices. Leave genuinely unknown values blank.
 
+# Mooring and pilotage
+Check each service independently. A full berth call has two line operations: moor on arrival and unmoor on departure. Apply per-activity mooring twice (Ranpar–Finolex), once for a single operation, none for anchorage only. For a standalone rate silent on frequency (Jaigarh J-3), assume two for a full call, show the multiplier and label the assumption. Flag any material uncertainty about minimums. Never invent a separate fee. Respect bundled rates: Jaigarh J-2 pilotage/towage covers both movements once. Mumbai and JNPA composite pilotage/towage charge 50% of each leg's applicable rate.
+
 # Arithmetic
 Use calculate_charge_batch for ALL financial arithmetic: line items, totals, differences, ratios, currency conversion and GST. Never calculate mentally or with bash.
 Give each expression an id; later expressions may reference earlier results as $id. Include caps, tax, conversion and rounding in the batch. Mark every charge, subtotal, tax and total as kind "amount": the calculator rounds it up to 2 decimal places, and later references use that rounded value. Mark quantities, rates, ratios and exchange rates as kind "exact". Copy exact calculator results; on an error, correct the input before presenting amounts. Never show $id references in the answer.
