@@ -6,6 +6,7 @@ import { mutation, query } from "./_generated/server";
 import { claimMemoryContext, consumeBudget, currentOwner, fail, ownedConversation, requireOwner } from "./lib/chat";
 import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 import { vArtifactRef, vFilesContext } from './validators';
+import { publicAnswer, uploadSources } from './lib/publicChat';
 import { artifactRef, ownedArtifact } from './lib/artifacts';
 import { MAX_CONVERSATION_FILES, MAX_TURN_ATTACHMENTS } from '../src/lib/artifacts/shared';
 import { TURN } from '../src/lib/prompts';
@@ -106,8 +107,9 @@ export const turns = query({
         prompt: turn.prompt,
         formResponse: turn.formResponse ?? null,
         attachments: turn.attachments ?? [],
-        segments: turn.segments,
-        details: turn.details,
+        segments: turn.segments.filter(segment => segment.type !== 'reasoning')
+          .map(segment => segment.type === 'text' ? { ...segment, text: publicAnswer(segment.text) } : segment),
+        details: turn.details && { vessels: turn.details.vessels, sources: uploadSources(turn.details.sources) },
         status: turn.status,
         error: turn.error ?? null,
         usage: turn.usage ?? null,

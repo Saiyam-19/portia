@@ -68,8 +68,8 @@ export function shapeRequest(body: ChatBody): ChatBody {
     ...(typeof body.max_tokens === 'number' ? { max_tokens: Math.min(body.max_tokens, MAX_REQUEST_OUTPUT_TOKENS) } : {}),
     messages: needsBreakpoints(body.model) ? addBreakpoints(body.messages) : body.messages,
     session_id: stickyKey(body.messages),
-    // Summarized reasoning streams to the browser's work log.
-    reasoning: { effort: "low", exclude: false },
+    // Provider reasoning can contain private reference data.
+    reasoning: { effort: "low", exclude: true },
     usage: { include: true },
     // Fallbacks let OpenRouter move a request that fails before any output (a provider's
     // rate limit or outage) to another provider that doesn't train on prompts; while the

@@ -1,6 +1,6 @@
 # Berthwise
 
-Berthwise is a maritime port assistant for Indian ports and terminals. You ask it about port charges, berthing rules or pilotage, and it answers from the official tariffs and regulations. It works out charges with exact decimal arithmetic and groups the sources consulted under each response.
+Berthwise is a maritime port assistant for Indian ports and terminals. You ask it about port charges, berthing rules or pilotage, and it answers from the official tariffs and regulations. It works out charges with exact decimal arithmetic and shows only the user’s own consulted uploads under each response.
 
 The marketing site is served at `/` and the app at `/dashboard`. `/chat` redirects to the app.
 
@@ -84,7 +84,7 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 
 ### Port documents
 
-`data/ports/<terminal>/` holds each terminal's official tariffs and regulations: the original PDF, a Markdown transcription made by hand, and the meaningful images from the PDF. The agent uses `<!-- page N -->` markers to check rates. The sources control links to original documents when their headers include a URL. `src/lib/maritime/ports.ts` pins every mounted file by SHA-256. `scripts/ports/verify.ts` checks every number against the PDF's text layer.
+`data/ports/<terminal>/` holds each terminal's official tariffs and regulations: the original PDF, a Markdown transcription made by hand, and the meaningful images from the PDF. The agent uses `<!-- page N -->` markers to check rates. Internal document links stay private. Only user attachments appear in the Sources control. `src/lib/maritime/ports.ts` pins every mounted file by SHA-256. `scripts/ports/verify.ts` checks every number against the PDF's text layer.
 
 Where two documents overlap, the newer one applies. See [docs/codebase/port-documents.md](docs/codebase/port-documents.md) for the conventions, how overlaps are reconciled, and which terminals are still waiting for their original PDFs. The documents are reference schedules, not live tariff feeds.
 
@@ -105,7 +105,7 @@ Users upload files from the composer (paperclip, drag and drop, or paste) or fro
 - **Accepted types.** PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG, JPEG, WebP and GIF.
 - **Limits.** 16 MB per file, 4 files per message, 20 per conversation, 256 KB per text view, and 100 PDF pages (10 for scanned PDFs). Upload batches have their own rolling limit (`PORTIA_UPLOADS_PER_MINUTE` and `_PER_HOUR`, 10 and 60 by default).
 - **Conversion.** Text PDFs, Word files (keeping headings, lists and tables) and Excel files are converted locally. Images and scanned pages each go through one bounded Model 1 call. If a replacement fails to convert, the previous version stays in use.
-- **Storage.** Files are public-by-link UploadThing objects: anyone with a file's URL can read it without logging in. The upload UI says so before use. Convex stores ownership, status and revisions. Set `UPLOADTHING_TOKEN` on the Next server only, never as a `NEXT_PUBLIC_` variable.
+- **Storage.** The browser encrypts originals before upload. The server encrypts Markdown views and checks ownership before serving either version. Set `UPLOADTHING_TOKEN` and a separate, stable `ARTIFACT_ENCRYPTION_KEY` on the Next server. Follow [file privacy and migration](docs/codebase/file-privacy.md) before rolling out to an existing installation.
 - **Safety.** Chat answers show images as links and never load them, so a prompt injection can't leak data through an image URL. Deleting an artifact removes future access to it, but text that is already in a chat stays there.
 
 ### Authentication

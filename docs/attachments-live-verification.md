@@ -1,5 +1,7 @@
 # UploadThing attachment release verification
 
+This historical report predates [encrypted file storage](codebase/file-privacy.md).
+
 ## Release
 
 - App: https://portia-berthing.vercel.app

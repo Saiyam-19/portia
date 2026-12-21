@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, FileText, Landmark, Ship } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, FileText, Ship } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import type { ChatSource, VesselDetails } from '@/lib/chat/contracts'
 
@@ -39,23 +39,17 @@ export function VesselCard({ vessel }: { vessel: VesselDetails }) {
   )
 }
 
-const badges = {
-  tariff: { Icon: Landmark, color: 'bg-sky-700' },
-  attachment: { Icon: FileText, color: 'bg-amber-700' },
-  vessel: { Icon: Ship, color: 'bg-teal-700' },
-}
-
-function Badge({ kind }: Pick<ChatSource, 'kind'>) {
-  const { Icon, color } = badges[kind]
-  return <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded-full text-white ring-1 ring-surface ${color}`}><Icon className="size-2.5" /></span>
+function Badge() {
+  return <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-amber-700 text-white ring-1 ring-surface"><FileText className="size-2.5" /></span>
 }
 
 export function Sources({ sources: consulted }: { sources: ChatSource[] }) {
-  const sources = [...new Map(consulted.map(source => [source.url ?? `${source.kind}:${source.title}`, source])).values()]
+  const sources = [...new Map(consulted.filter(source => source.kind === 'attachment').map(source => [source.url ?? source.title, source])).values()]
+  if (!sources.length) return null
   return (
     <Popover.Root>
       <Popover.Trigger className="flex h-6 items-center gap-1.5 rounded-full px-1.5 text-xs text-ink-3 hover:bg-hover hover:text-ink focus-visible:outline-accent data-[state=open]:bg-hover">
-        <span className="flex -space-x-1">{sources.slice(0, 3).map((source, index) => <Badge key={index} kind={source.kind} />)}</span>
+        <span className="flex -space-x-1">{sources.slice(0, 3).map((_, index) => <Badge key={index} />)}</span>
         {sources.length} {sources.length === 1 ? 'source' : 'sources'}
       </Popover.Trigger>
       <Popover.Portal>
@@ -64,11 +58,11 @@ export function Sources({ sources: consulted }: { sources: ChatSource[] }) {
           <ul>
             {sources.map(({ kind, title, url }) => (
               <li key={url ?? `${kind}:${title}`}>
-                {url ? (
+                {url?.startsWith('/api/artifacts/') ? (
                   <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 rounded-lg p-2 hover:bg-hover">
-                    <Badge kind={kind} /><span className="flex-1 wrap-anywhere">{title}</span><ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-ink-3" />
+                    <Badge /><span className="flex-1 wrap-anywhere">{title}</span><ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-ink-3" />
                   </a>
-                ) : <div className="flex items-start gap-2 p-2"><Badge kind={kind} /><span className="wrap-anywhere">{title}</span></div>}
+                ) : <div className="flex items-start gap-2 p-2"><Badge /><span className="wrap-anywhere">{title}</span></div>}
               </li>
             ))}
           </ul>

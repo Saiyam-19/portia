@@ -47,7 +47,10 @@ export async function loadPortTariffDocuments(slug?: string): Promise<{ path: st
     const actualHash = createHash("sha256").update(contents).digest("hex");
     if (actualHash !== expectedHash) throw new Error(`Tariff asset checksum mismatch: ${relative}`);
     // Visual-check and text-layer markers only serve verification (scripts/ports/verify.ts); page markers stay for citations.
-    return { path: `/ports/${relative}`, contents: contents.toString("utf8").replace(OMITTED, "*[Omitted: $1]*").replace(VERIFICATION_MARKERS, "") };
+    // Keep publisher URLs, original filenames and verification notes out of model context.
+    const body = contents.toString("utf8").replace(OMITTED, "").replace(VERIFICATION_MARKERS, "")
+      .replace(/^> (?:Issuer|Original):.*$/gm, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+    return { path: `/ports/${relative}`, contents: body };
   }));
   return documents;
 }

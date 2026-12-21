@@ -56,6 +56,23 @@ it("claims a turn once per request id and refuses a second turn while one runs",
   expect((await client.query(api.conversations.get, { conversationId }))?.title).toBe("Hello");
 });
 
+it("keeps old reference links and reasoning out of chat history while retaining uploads", async () => {
+  const t = setup();
+  const { client } = await account(t, "a@example.com");
+  const conversationId = await client.mutation(api.conversations.create, {});
+  const { turnId } = await ask(client, conversationId, "Estimate");
+  await t.run(ctx => ctx.db.patch(turnId, {
+    details: { sources: [
+      { kind: "tariff", title: "Private schedule", url: "https://example.org/internal.pdf" },
+      { kind: "attachment", title: "My file", url: "/api/artifacts/abc" },
+    ], vessels: [] },
+    segments: [{ type: "reasoning", text: "Private schedule" }, { type: "text", text: "Total 100 from /ports/mumbai/internal.md" }],
+  }));
+  const { page } = await client.query(api.conversations.turns, { conversationId, paginationOpts: { numItems: 5, cursor: null } });
+  expect(page[0].details?.sources).toEqual([{ kind: "attachment", title: "My file", url: "/api/artifacts/abc" }]);
+  expect(page[0].segments).toEqual([{ type: "text", text: "Total 100 from [private reference]" }]);
+});
+
 it("sends memory as a full snapshot first, then only what changed elsewhere", async () => {
   const t = setup();
   const { client, ownerId } = await account(t, "a@example.com");

@@ -48,9 +48,10 @@ export const reserveUploads = mutation({
 
 export const get = query({
   args: { artifactId: v.string() },
+  returns: v.object({ id: v.id('artifacts'), ownerId: v.string() }),
   handler: async (ctx, args) => {
     const file = await ownedArtifact(ctx, artifactIdFrom(ctx, args.artifactId), await requireOwner(ctx));
-    return { ...artifactView(file), fileKey: file.fileKey, markdownKey: file.markdownKey ?? null };
+    return { id: file._id, ownerId: file.ownerId };
   },
 });
 
@@ -73,6 +74,7 @@ export const registerUpload = mutation({
     const invalid = uploadError(args);
     if (invalid) fail('INVALID_INPUT', invalid);
     const duplicate = await ctx.db.query('artifacts').withIndex('by_file_key', q => q.eq('fileKey', args.fileKey)).unique();
+    if (duplicate && (duplicate.ownerId !== args.ownerId || duplicate._id !== args.artifactId)) fail('CONFLICT', 'Upload already registered.');
     if (duplicate) return { id: duplicate._id, revision: duplicate.revision, started: false };
     const now = Date.now();
     const fields = { name: args.name, sourceName: args.name, mimeType: args.mimeType, size: args.size, fileKey: args.fileKey, status: 'processing' as const, updatedAt: now, error: undefined, markdownKey: undefined };
@@ -141,11 +143,12 @@ export const retry = mutation({
 
 export const beginDelete = mutation({
   args: { artifactId: v.string() },
+  returns: v.object({ artifactId: v.id('artifacts'), ownerId: v.string(), revision: v.number() }),
   handler: async (ctx, args) => {
     const file = await ownedArtifact(ctx, artifactIdFrom(ctx, args.artifactId), await requireOwner(ctx));
     const revision = file.status === 'deleting' ? file.revision : file.revision + 1;
     await ctx.db.patch(file._id, { status: 'deleting', revision, updatedAt: Date.now() });
-    return { artifactId: file._id, ownerId: file.ownerId, revision, keys: [...(file.retiredKeys ?? []), file.fileKey, ...(file.markdownKey ? [file.markdownKey] : []), ...(file.fallback ? [file.fallback.fileKey, file.fallback.markdownKey] : [])].filter(Boolean) };
+    return { artifactId: file._id, ownerId: file.ownerId, revision };
   },
 });
 
@@ -165,5 +168,37 @@ export const cleanedUp = mutation({
     requireArtifactServer(args.secret);
     const file = await ctx.db.get(args.artifactId);
     if (file?.ownerId === args.ownerId) await ctx.db.patch(file._id, { retiredKeys: (file.retiredKeys ?? []).filter(key => !args.keys.includes(key)) });
+  },
+});
+
+// Maintenance only. The server verifies each encrypted copy before swapping references.
+export const migrationPage = query({
+  args: { secret: v.string(), cursor: v.union(v.string(), v.null()) },
+  returns: v.object({ files: v.array(v.object({ id: v.id('artifacts'), ownerId: v.string() })), next: v.union(v.string(), v.null()) }),
+  handler: async (ctx, { secret, cursor }) => {
+    requireArtifactServer(secret);
+    const page = await ctx.db.query('artifacts').withIndex('by_creation_time').paginate({ cursor, numItems: 25 });
+    return { files: page.page.map(file => ({ id: file._id, ownerId: file.ownerId })), next: page.isDone ? null : page.continueCursor };
+  },
+});
+
+export const replaceLegacyKeys = mutation({
+  args: {
+    secret: v.string(), artifactId: v.id('artifacts'), ownerId: v.string(), revision: v.number(),
+    oldOriginal: v.string(), oldMarkdown: v.optional(v.string()), original: v.string(), markdown: v.optional(v.string()),
+  },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    requireArtifactServer(args.secret);
+    const file = await ownedArtifact(ctx, args.artifactId, args.ownerId);
+    if (file.revision !== args.revision || file.fileKey !== args.oldOriginal || file.markdownKey !== args.oldMarkdown ||
+        file.fallback || (file.status !== 'ready' && file.status !== 'error')) return false;
+    if (!args.original.startsWith('v1:') || (!!file.markdownKey !== !!args.markdown) ||
+        (args.markdown && !args.markdown.startsWith('v1:'))) return false;
+    const retiredKeys = new Set(file.retiredKeys);
+    if (file.fileKey !== args.original) retiredKeys.add(file.fileKey);
+    if (file.markdownKey && file.markdownKey !== args.markdown) retiredKeys.add(file.markdownKey);
+    await ctx.db.patch(file._id, { fileKey: args.original, markdownKey: args.markdown, retiredKeys: [...retiredKeys] });
+    return true;
   },
 });

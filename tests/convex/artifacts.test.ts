@@ -28,6 +28,9 @@ async function upload(t: ReturnType<typeof setup>, ownerId: string) {
 it('isolates artifact CRUD, attachment claims and workspace access by owner', async () => {
   const t = setup(); const a = await account(t, 'a@example.com'); const b = await account(t, 'b@example.com');
   const file = await upload(t, a.ownerId);
+  expect(await a.client.query(api.artifacts.get, { artifactId: file.id })).toEqual({ id: file.id, ownerId: a.ownerId });
+  await expect(b.client.query(api.artifacts.uploadTarget, { artifactId: file.id })).rejects.toThrow(/not found/);
+  await expect(b.client.mutation(api.artifacts.retry, { artifactId: file.id })).rejects.toThrow(/not found/);
   await expect(b.client.query(api.artifacts.get, { artifactId: file.id })).rejects.toThrow(/not found/);
   await expect(b.client.mutation(api.artifacts.rename, { artifactId: file.id, name: 'stolen.txt' })).rejects.toThrow(/not found/);
   await expect(b.client.mutation(api.artifacts.beginDelete, { artifactId: file.id })).rejects.toThrow(/not found/);
@@ -61,7 +64,8 @@ it('rejects stale upload callbacks and conversion results after replacement/dele
   expect(await t.mutation(api.artifacts.registerUpload, { ...args, fileKey: 'stale-original' })).toBeNull();
   expect(await t.mutation(api.artifacts.conversionResult, { secret, ownerId: a.ownerId, artifactId: file.id, revision: 1, markdownKey: 'stale-markdown' })).toBe(false);
   const target = await a.client.mutation(api.artifacts.beginDelete, { artifactId: file.id });
-  expect(target.keys).toContain('new-original'); expect(target.keys).toContain('markdown1');
+  expect(target).not.toHaveProperty('keys');
+  expect((await t.query(api.artifacts.forServer, { secret, ownerId: a.ownerId, artifactId: file.id })).fallback?.markdownKey).toBe('markdown1');
   expect(await t.mutation(api.artifacts.conversionResult, { secret, ownerId: a.ownerId, artifactId: file.id, revision: 2, markdownKey: 'late-markdown' })).toBe(false);
 });
 
@@ -69,7 +73,7 @@ it('cannot resurrect a reserved upload deleted before its completion callback', 
   const t = setup(); const a = await account(t, 'a@example.com');
   const [slot] = await a.client.mutation(api.artifacts.reserveUploads, { files: [{ name: 'pending.txt', mimeType: 'text/plain', size: 10 }] });
   const target = await a.client.mutation(api.artifacts.beginDelete, { artifactId: slot.artifactId });
-  expect(target.keys).toEqual([]);
+  expect(target).not.toHaveProperty('keys');
   await t.mutation(api.artifacts.finishDelete, { secret, artifactId: slot.artifactId, ownerId: a.ownerId, revision: target.revision });
   expect(await t.mutation(api.artifacts.registerUpload, { secret, ownerId: a.ownerId, ...slot, name: 'pending.txt', mimeType: 'text/plain', size: 10, fileKey: 'late-key' })).toBeNull();
 });
@@ -79,19 +83,20 @@ it('keeps the previous version when a replacement fails to convert', async () =>
   const replaced = await t.mutation(api.artifacts.registerUpload, { secret, ownerId: a.ownerId, artifactId: file.id, expectedRevision: 1, name: 'new.txt', mimeType: 'text/plain', size: 50, fileKey: 'new-original' });
   expect(replaced).toMatchObject({ started: true, revision: 2 });
   expect(await t.mutation(api.artifacts.conversionResult, { secret, ownerId: a.ownerId, artifactId: file.id, revision: 2, error: 'Unreadable.' })).toBe(true);
-  const restored = await a.client.query(api.artifacts.get, { artifactId: file.id });
+  const restored = await t.query(api.artifacts.forServer, { secret, ownerId: a.ownerId, artifactId: file.id });
   expect(restored).toMatchObject({ status: 'ready', name: 'contract.txt', markdownKey: 'markdown1', revision: 2 });
   expect(restored.error).toMatch(/previous version is still in use/);
   const conversationId = await a.client.mutation(api.conversations.create, {});
   await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] });
   expect((await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: a.ownerId }))?.artifacts).toMatchObject([{ id: file.id, markdownKey: 'markdown1' }]);
   const target = await a.client.mutation(api.artifacts.beginDelete, { artifactId: file.id });
-  expect(target.keys).toEqual(expect.arrayContaining(['new-original', 'markdown1']));
+  expect(target).not.toHaveProperty('keys');
+  expect(restored.retiredKeys).toContain('new-original');
 });
 
 it('retires the previous version once a replacement succeeds', async () => {
   const t = setup(); const a = await account(t, 'a@example.com'); const file = await upload(t, a.ownerId);
-  const original = (await a.client.query(api.artifacts.get, { artifactId: file.id })).fileKey;
+  const original = (await t.query(api.artifacts.forServer, { secret, ownerId: a.ownerId, artifactId: file.id })).fileKey;
   await t.mutation(api.artifacts.registerUpload, { secret, ownerId: a.ownerId, artifactId: file.id, expectedRevision: 1, name: 'new.txt', mimeType: 'text/plain', size: 50, fileKey: 'new-original' });
   await t.mutation(api.artifacts.conversionResult, { secret, ownerId: a.ownerId, artifactId: file.id, revision: 2, markdownKey: 'markdown2' });
   const saved = await t.query(api.artifacts.forServer, { secret, ownerId: a.ownerId, artifactId: file.id });

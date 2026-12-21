@@ -4,8 +4,8 @@ import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { serverConfig } from '../config';
 import { artifactMarkdown } from './markdown';
-import { ArtifactError, MAX_FILE_BYTES } from './shared';
-import { deleteStoredFiles, readStoredFile, storeMarkdown } from './storage';
+import { ArtifactError } from './shared';
+import { deleteStoredFiles, readStoredFile, storeEncrypted } from './storage';
 
 export function artifactServer() {
   const config = serverConfig();
@@ -18,11 +18,12 @@ export async function processArtifact(artifactId: Id<'artifacts'>, ownerId: stri
   try {
     const file = await client.query(api.artifacts.forServer, { secret, artifactId, ownerId });
     if (file.revision !== revision || file.status !== 'processing') return;
-    const bytes = await readStoredFile(file.fileKey, MAX_FILE_BYTES);
+    const bytes = await readStoredFile(ownerId, file.fileKey, 'original');
     const markdown = await artifactMarkdown({ name: file.sourceName ?? file.name, mimeType: file.mimeType, bytes });
-    markdownKey = await storeMarkdown(artifactId, revision, markdown);
+    markdownKey = await storeEncrypted(ownerId, 'markdown', new TextEncoder().encode(markdown).buffer);
     const saved = await client.mutation(api.artifacts.conversionResult, { secret, artifactId, ownerId, revision, markdownKey });
     if (!saved) { await deleteStoredFiles([markdownKey]); return; }
+    markdownKey = undefined; // Ownership transferred to the saved version.
     // Saving the new version retires the one it replaced, so read the keys after the save.
     const retired = (await client.query(api.artifacts.forServer, { secret, artifactId, ownerId })).retiredKeys ?? [];
     if (retired.length) {

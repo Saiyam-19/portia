@@ -6,9 +6,8 @@ existing just-bash. Keep libfx, memory and append-only conversation caching.
 
 ## Implementation
 
-- UploadThing Free with default public-by-link storage, explicitly approved by
-  the owner. Originals and Markdown text views are accessible to anyone holding
-  their object URL. The upload UI discloses this. No paid upgrade or ACL override.
+- UploadThing stores encrypted originals and Markdown views. See
+  [file privacy and migration](codebase/file-privacy.md) for the current access model.
 - Existing login controls file management, metadata and attachment selection.
   Owner-scoped Convex metadata records storage keys, status and revisions.
 - Text/PDF/Word/Excel convert locally. Images and scanned PDFs use one

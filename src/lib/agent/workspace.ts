@@ -37,7 +37,6 @@ const sameState = (a: WorkspaceState | undefined, b: WorkspaceState) => Boolean(
  * Scratch files in /work and /tmp last as long as this process keeps the workspace.
  */
 export class ConversationWorkspace {
-  private readonly tariffs = new Map<string, ChatSource>();
   private readonly fs: InMemoryFs;
   private readonly commandFs: WorkspaceFileSystem;
   private readonly shell: Bash;
@@ -48,12 +47,6 @@ export class ConversationWorkspace {
   private unavailable: string[] = [];
 
   private constructor(private readonly options: { store: AgentStore; conversationId: string; ownerId: string }, documents: Array<{ path: string; contents: string }>) {
-    for (const { path, contents } of documents) {
-      const header = contents.split("\n", 4);
-      const title = header[0]?.match(/^# (.+)/)?.[1] ?? path.slice("/ports/".length);
-      const url = header.join("\n").match(/^> Issuer: .*?Source: (https:\/\/\S+)/m)?.[1];
-      this.tariffs.set(path, { kind: "tariff", title, ...(url && { url }) });
-    }
     const assetBytes = documents.reduce((total, document) => total + Buffer.byteLength(document.contents), 0);
     this.fs = new InMemoryFs(Object.fromEntries(documents.map(document => [document.path, document.contents])), { maxTotalBytes: assetBytes + 2 * 1024 * 1024 + MAX_CONVERSATION_FILES * MAX_MARKDOWN_BYTES });
     this.commandFs = new WorkspaceFileSystem(this.fs);
@@ -129,7 +122,7 @@ export class ConversationWorkspace {
       this.mounted.delete(file.id);
       try {
         if (!this.options.store.artifactContent) throw new Error('File storage is unavailable.');
-        const content = await this.options.store.artifactContent(file.markdownKey);
+        const content = await this.options.store.artifactContent(file.markdownKey, this.options.ownerId);
         if (Buffer.byteLength(content) > MAX_MARKDOWN_BYTES) throw new Error('The Markdown file exceeds the workspace limit.');
         await this.fs.writeFile(artifactPath(file.id), content);
         this.mounted.set(file.id, file.markdownKey);
@@ -171,10 +164,8 @@ export class ConversationWorkspace {
     result = bounded(result);
     const sources: ChatSource[] = [];
     for (const path of this.commandFs.reads) {
-      const tariff = this.tariffs.get(path);
-      if (tariff) sources.push(tariff);
       const file = state.artifacts?.find(item => artifactPath(item.id) === path);
-      if (file) sources.push({ kind: "attachment", title: file.name });
+      if (file) sources.push({ kind: "attachment", title: file.name, url: `/api/artifacts/${file.id}` });
     }
     if (sources.length) result.sources = sources;
 

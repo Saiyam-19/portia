@@ -17,6 +17,7 @@ import type * as lib_artifacts from "../lib/artifacts.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_gate from "../lib/gate.js";
 import type * as lib_memory from "../lib/memory.js";
+import type * as lib_publicChat from "../lib/publicChat.js";
 import type * as validators from "../validators.js";
 
 import type {
@@ -35,6 +36,7 @@ declare const fullApi: ApiFromModules<{
   "lib/chat": typeof lib_chat;
   "lib/gate": typeof lib_gate;
   "lib/memory": typeof lib_memory;
+  "lib/publicChat": typeof lib_publicChat;
   validators: typeof validators;
 }>;
 
