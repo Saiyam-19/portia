@@ -1,7 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { memo, useEffect, useRef, type ReactNode } from "react";
+import type { SiteContent } from "@/lib/site/content";
+import { Photo } from "../Photo";
+import { Rich } from "../Rich";
 import { Icon, type IconName } from "./icons";
 import "./Agents.css";
 
@@ -12,7 +14,7 @@ import "./Agents.css";
  * behind it. What follows is passed as children and rides above the orbit.
  */
 
-type Tile = { id: string; img?: string; glyph?: IconName; angle: number; r: number; depth: number };
+type Tile = { id: string; img?: keyof SiteContent["sources"]["icons"]; glyph?: IconName; angle: number; r: number; depth: number };
 
 // Ten sources a tariff arrives as, spread round the ring. depth 1 is nearest (full size, sharp).
 const TILES: Tile[] = [
@@ -41,7 +43,7 @@ const inOut = (v: number) => {
 const RAD = Math.PI / 180;
 
 /** Static markup; the effect below owns every moving node. */
-const Stage = memo(function Stage() {
+const Stage = memo(function Stage({ content }: { content: SiteContent["sources"] }) {
   return (
     <>
       <div className="ag-orbit" aria-hidden="true">
@@ -49,7 +51,7 @@ const Stage = memo(function Stage() {
           {TILES.map((t) => (
             <div key={t.id} className="ag-tile" data-tile>
               <div className={`ag-tile-face${t.depth < 0.75 ? " is-far" : ""}`}>
-                {t.img ? <Image src={`/media/sources/${t.img}.webp`} alt="" width={56} height={56} loading="eager" /> : <Icon name={t.glyph!} stroke={1.6} />}
+                {t.img ? <Photo image={content.icons[t.img]} sizes="56px" eager /> : <Icon name={t.glyph!} stroke={1.6} />}
               </div>
             </div>
           ))}
@@ -58,8 +60,12 @@ const Stage = memo(function Stage() {
       <header className="ag-intro">
         <div className="ag-intro-pin">
           <h2 id="ag-title" className="ag-title" data-title>
-            <span>Every tariff, one question away.</span>
-            <span className="ag-title-sub">Ask in plain words. Berthwise reads the schedules and shows its working.</span>
+            <span>
+              <Rich>{content.title}</Rich>
+            </span>
+            <span className="ag-title-sub">
+              <Rich>{content.sub}</Rich>
+            </span>
           </h2>
         </div>
       </header>
@@ -67,7 +73,7 @@ const Stage = memo(function Stage() {
   );
 });
 
-export function Agents({ children }: { children?: ReactNode }) {
+export function Agents({ content, children }: { content: SiteContent["sources"]; children?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -191,7 +197,7 @@ export function Agents({ children }: { children?: ReactNode }) {
 
   return (
     <section ref={root} className="ag" id="ports" aria-labelledby="ag-title">
-      <Stage />
+      <Stage content={content} />
       {children && <div className="ag-next">{children}</div>}
     </section>
   );

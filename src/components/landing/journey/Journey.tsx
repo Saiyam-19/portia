@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import type { SiteContent } from "@/lib/site/content";
+import { Rich } from "../Rich";
 import { drive } from "./drive";
 import { Moment } from "./Moments";
 import { Panel } from "./Panel";
 import { Proforma, type Work } from "./Proforma";
-import { LINES, STEPS } from "./data";
+import { LINES } from "./data";
 import { useReducedMotion } from "./kit/reduced-motion";
 import "./Journey.css";
 
@@ -21,7 +23,11 @@ const TICK = 620;
 const SETTLE = 420;
 const IDLE: Work = { phase: "idle", ticked: 0 };
 const DONE: Work = { phase: "done", ticked: LINES.length };
-const ALL_SEEN = STEPS.map(() => true);
+
+type Copy = { content: SiteContent["journey"] };
+
+/** In the order the panel and moments play them. Named, because Convex returns an object's keys sorted. */
+const inOrder = ({ nomination, estimate, compare, proforma }: SiteContent["journey"]["steps"]) => [nomination, estimate, compare, proforma];
 
 /** Berthwise checks the lines one by one, then calls the proforma ready. */
 function useWork() {
@@ -45,20 +51,28 @@ function useWork() {
   return [work, run] as const;
 }
 
-const Title = ({ id }: { id?: string }) => (
-  <h2 id={id} className="jr-title">
-    One port call, <em>start to finish.</em>
-  </h2>
+const Lead = ({ content, id }: Copy & { id?: string }) => (
+  <>
+    <h2 id={id} className="jr-title">
+      <Rich>{content.title}</Rich>
+    </h2>
+    <p className="jr-sub">
+      <Rich>{content.sub}</Rich>
+    </p>
+  </>
 );
-const Sub = () => <p className="jr-sub">Berthwise works the call the way your desk does, and shows its working at every step.</p>;
-const DarkTitle = () => (
-  <h2 className="jr-dark-title">
-    A proforma your principal <em>can check.</em>
-  </h2>
+const DarkLead = ({ content }: Copy) => (
+  <>
+    <h2 className="jr-dark-title">
+      <Rich>{content.darkTitle}</Rich>
+    </h2>
+    <p className="jr-dark-sub">
+      <Rich>{content.darkSub}</Rich>
+    </p>
+  </>
 );
-const DarkSub = () => <p className="jr-dark-sub">Every line lands with the clause it came from.</p>;
 
-function Pinned() {
+function Pinned({ content }: Copy) {
   const runway = useRef<HTMLDivElement>(null);
   const pin = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
@@ -127,8 +141,7 @@ function Pinned() {
               <i />
             </div>
             <div className="jr-frame-body">
-              <Title id="jr-title" />
-              <Sub />
+              <Lead id="jr-title" content={content} />
             </div>
             <svg className="jr-arrow" data-arrow aria-hidden="true">
               <mask id="jr-arrow-mask" maskUnits="userSpaceOnUse">
@@ -143,8 +156,7 @@ function Pinned() {
           </div>
           <div className="jr-dark">
             <div ref={darkHead} className="jr-dark-head">
-              <DarkTitle />
-              <DarkSub />
+              <DarkLead content={content} />
             </div>
             <div ref={doc} className="jr-doc">
               <Proforma work={work} slotsRef={slots} />
@@ -154,11 +166,11 @@ function Pinned() {
         </div>
         <div ref={rows} className="jr-rows">
           <div className="jr-rows-lead" />
-          {STEPS.map((s, i) => (
-            <div key={s.key} className="jr-row" data-row data-on={step === i || undefined}>
+          {inOrder(content.steps).map((s, i) => (
+            <div key={i} className="jr-row" data-row data-on={step === i || undefined}>
               <div className="jr-row-text">
                 <h3 className="jr-row-title">{s.title}</h3>
-                <p className="jr-row-body">{s.body}</p>
+                <p className="jr-row-body"><Rich>{s.body}</Rich></p>
                 <div className="jr-moment">
                   <Moment index={i} on={reached >= i} />
                 </div>
@@ -173,13 +185,14 @@ function Pinned() {
   );
 }
 
-function Stacked() {
+function Stacked({ content }: Copy) {
+  const steps = inOrder(content.steps);
   const root = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  const [observed, setSeen] = useState<boolean[]>(() => STEPS.map(() => false));
+  const [observed, setSeen] = useState<boolean[]>(() => steps.map(() => false));
   const [running, runWork] = useWork();
   // Reduced motion shows every step and the finished proforma at once.
-  const seen = reduced ? ALL_SEEN : observed;
+  const seen = reduced ? steps.map(() => true) : observed;
   const work = reduced ? DONE : running;
 
   useEffect(() => {
@@ -210,26 +223,24 @@ function Stacked() {
   return (
     <div ref={root} className="jr-stack">
       <header className="jr-stack-head">
-        <Title />
-        <Sub />
+        <Lead content={content} />
       </header>
       <ol className="jr-stack-list">
-        {STEPS.map((s, i) => (
-          <li key={s.key} className="jr-stack-item" data-feature data-on={seen[i] || undefined} style={{ "--i": i } as CSSProperties}>
+        {steps.map((s, i) => (
+          <li key={i} className="jr-stack-item" data-feature data-on={seen[i] || undefined} style={{ "--i": i } as CSSProperties}>
             <div className="jr-tile">
               <Moment index={i} on={seen[i]} />
             </div>
             <div>
               <h3 className="jr-row-title">{s.title}</h3>
-              <p className="jr-row-body">{s.body}</p>
+              <p className="jr-row-body"><Rich>{s.body}</Rich></p>
             </div>
           </li>
         ))}
       </ol>
       <div className="jr-stack-dark">
         <header className="jr-stack-dark-head">
-          <DarkTitle />
-          <DarkSub />
+          <DarkLead content={content} />
         </header>
         <div className="jr-stack-doc" data-doc>
           <Proforma work={work} lines />
@@ -239,11 +250,11 @@ function Stacked() {
   );
 }
 
-export function Journey() {
+export function Journey({ content }: Copy) {
   return (
     <div className="jr" id="journey" role="region" aria-label="One port call, start to finish">
-      <Pinned />
-      <Stacked />
+      <Pinned content={content} />
+      <Stacked content={content} />
     </div>
   );
 }

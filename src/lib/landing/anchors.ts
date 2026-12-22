@@ -18,7 +18,7 @@ function layoutTop(el: HTMLElement) {
 const inOutQuart = (t: number) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2);
 
 /** Scrolls to the anchor `hash` ("#id"). False if nothing on the page answers to it. */
-export function goToHash(hash: string, then?: () => void) {
+export function goToHash(hash: string, { focus = true } = {}) {
   const id = decodeURIComponent(hash.replace(/^#/, ""));
   const el = id && id !== "top" ? document.getElementById(id) : null;
   if (id && id !== "top" && !el) return false;
@@ -26,8 +26,7 @@ export function goToHash(hash: string, then?: () => void) {
   const y = !el || el.closest("#top") ? 0 : layoutTop(el);
   const field = el?.matches("input, textarea, select") ? el : el?.querySelector<HTMLElement>("textarea, input:not([type=hidden])");
   const arrive = () => {
-    field?.focus({ preventScroll: true });
-    then?.();
+    if (focus) field?.focus({ preventScroll: true });
   };
 
   const lenis = getLenis();

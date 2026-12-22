@@ -1,25 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-
-const ITEMS = [
-  {
-    q: "What does Berthwise do?",
-    a: "Berthwise calculates itemised port cost estimates using the latest documented tariffs. Each estimate reflects your vessel’s size and the services you need. It generates customised Pro Forma Disbursement Account (PDA) sheets for agents, shipowners and charterers. Compare itemised estimates across ports and see how each charge was calculated.",
-  },
-  {
-    q: "Currently which ports are covered?",
-    a: "Berthwise supports ports across India, and we continue to add more region by region.",
-  },
-  {
-    q: "What do I need to do to get an estimate?",
-    a: "Select a port and enter your vessel’s IMO number, or enter the vessel details manually. Add your port call details, including cargo type and quantity, expected stay and the services you need.",
-  },
-  {
-    q: "Where do rates come from?",
-    a: "The standard tariffs are derived from the latest documented tariffs of the port. However, other miscellaneous service charges are averaged from the vendors providing service at the port.",
-  },
-];
+import type { SiteContent } from "@/lib/site/content";
+import { Rich } from "./Rich";
 
 function Chevron() {
   return (
@@ -33,7 +16,7 @@ function Chevron() {
 }
 
 /** Lassie's FAQ: one answer open at a time, the whole card presses, the panel eases open over 200ms. */
-export function Faq() {
+export function Faq({ content }: { content: SiteContent["faq"] }) {
   const [open, setOpen] = useState(-1);
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -51,25 +34,27 @@ export function Faq() {
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, []);
+  }, [content]);
   return (
     <section id="faq" className="faq" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="faq-title">
-        FAQ
+        {content.title}
       </h2>
       <div ref={list} className="faq-list">
-        {ITEMS.map(({ q, a }, i) => {
+        {content.items.map(({ q, a }, i) => {
           const on = open === i;
           return (
             // The button carries keyboard and AT semantics; the card's click only widens the hit area.
-            <div key={q} className="faq-item" data-open={on || undefined} onClick={() => setOpen(on ? -1 : i)}>
+            <div key={i} className="faq-item" data-open={on || undefined} onClick={() => setOpen(on ? -1 : i)}>
               <div className="faq-body">
                 <button type="button" className="faq-q" aria-expanded={on} aria-controls={`${id}-${i}`}>
                   {q}
                 </button>
                 <div id={`${id}-${i}`} role="region" aria-label={q} className="faq-panel">
                   <div>
-                    <p className="faq-a">{a}</p>
+                    <p className="faq-a">
+                      <Rich>{a}</Rich>
+                    </p>
                   </div>
                 </div>
               </div>

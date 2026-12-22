@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/landing/motion";
+import type { SiteContent } from "@/lib/site/content";
+import { Rich } from "../Rich";
 import { HowCards } from "./Cards";
 import { SheetGradient } from "./Gradient";
 import "./Depth.css";
@@ -12,7 +14,7 @@ import "./Depth.css";
  * a rounded foot, the way the agents section leaves (Agents.tsx), so the section after it arrives
  * on the sheet's own colour. With reduced motion the row is a plain horizontal scroller.
  */
-export function Depth() {
+export function Depth({ content }: { content: SiteContent["how"] }) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -100,12 +102,14 @@ export function Depth() {
           <SheetGradient />
           <header className="depth-head" data-head>
             <h2 id="depth-title" className="depth-title">
-              In port costs, speed comes from depth.
+              <Rich>{content.title}</Rich>
             </h2>
-            <p className="depth-sub">Port cost estimates based on the latest published tariffs, with rate revisions applied from their effective dates.</p>
+            <p className="depth-sub">
+              <Rich>{content.sub}</Rich>
+            </p>
           </header>
           <div className="hw-row" data-row>
-            <HowCards />
+            <HowCards cards={content.cards} />
           </div>
           <div className="hw-rail" aria-hidden="true">
             <span className="hw-thumb" data-thumb />

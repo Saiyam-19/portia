@@ -17,28 +17,3 @@ export const TOTAL = LINES.reduce((s, l) => s + l.amount, 0); // ₹4,04,722
 export const JAIGARH = 358960;
 
 export const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
-
-export type Step = { key: "nomination" | "estimate" | "compare" | "proforma"; title: string; body: string };
-
-export const STEPS: Step[] = [
-  {
-    key: "nomination",
-    title: "Start from the nomination",
-    body: "Paste the email as it came. Berthwise picks out the vessel, the port and the time alongside.",
-  },
-  {
-    key: "estimate",
-    title: "Priced from the schedule",
-    body: "Port dues, pilotage, berth hire, towage and mooring, each traced to the clause it was read from.",
-  },
-  {
-    key: "compare",
-    title: "Compare before you commit",
-    body: "Name a second port and the same vessel is priced against both schedules.",
-  },
-  {
-    key: "proforma",
-    title: "Ready for your principal",
-    body: "The estimate becomes a proforma, line by line, before GST.",
-  },
-];

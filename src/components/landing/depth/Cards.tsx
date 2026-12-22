@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Demo, SiteContent } from "@/lib/site/content";
 import { Icon } from "../agents/icons";
 import { LogoMark } from "../Logo";
+import { Photo } from "../Photo";
+import { Rich } from "../Rich";
 import { useReducedMotion } from "../journey/kit/reduced-motion";
 
 /*
@@ -201,20 +204,15 @@ function Current({ on }: { on: boolean }) {
   );
 }
 
-const CARDS: { key: string; lead: string; body: string; Frag: (p: { on: boolean }) => ReactNode }[] = [
-  { key: "ports", lead: "Every Indian port.", body: "Major and private, each with the scale of rates in force today.", Frag: Ports },
-  { key: "berths", lead: "Berths, depths and limits.", body: "Every berth’s depth and length, checked against your vessel.", Frag: Berths },
-  { key: "vessels", lead: "Any vessel, by name or IMO.", body: "Pick her from the register; her tonnage, length and type come with her.", Frag: Vessels },
-  { key: "ask", lead: "Ask in plain words.", body: "Berthwise answers from the tariffs it holds, and asks before it acts.", Frag: Ask },
-  { key: "current", lead: "Kept current.", body: "When a port revises its rates, Berthwise reads the new schedule and tells you what changed.", Frag: Current },
-];
+const DEMOS: Record<Demo, ((p: { on: boolean }) => ReactNode) | null> = { none: null, ports: Ports, berths: Berths, vessels: Vessels, ask: Ask, current: Current };
 
 // The card's width: 1.25 × clamp(260px, 41svh, 368px) (Depth.css --cw). The photos load eagerly, at
 // low priority: inside the clipped slide, lazy loading would wait until a card was on screen, and
 // the photo would pop in as it arrived.
 const SIZES = "(max-width: 767px) 340px, 460px";
 
-function Card({ lead, body, kind, Frag }: { lead: string; body: string; kind: string; Frag: (p: { on: boolean }) => ReactNode }) {
+function Card({ lead, body, image, demo }: SiteContent["how"]["cards"][number]) {
+  const Frag = DEMOS[demo];
   const ref = useRef<HTMLElement>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -227,26 +225,22 @@ function Card({ lead, body, kind, Frag }: { lead: string; body: string; kind: st
   }, []);
   return (
     <article ref={ref} className="hw-card">
-      <div className="hw-ground" data-kind={kind} aria-hidden="true">
-        <picture className="hw-photo">
-          <source type="image/avif" srcSet={`/media/how/${kind}-560.avif 560w, /media/how/${kind}-960.avif 960w`} sizes={SIZES} />
-          <source type="image/webp" srcSet={`/media/how/${kind}-560.webp 560w, /media/how/${kind}-960.webp 960w`} sizes={SIZES} />
-          <img src={`/media/how/${kind}-960.webp`} alt="" width={960} height={768} decoding="async" fetchPriority="low" draggable={false} />
-        </picture>
-        <Frag on={on} />
+      <div className="hw-ground" data-kind={demo} aria-hidden="true">
+        <Photo className="hw-photo" image={image} sizes={SIZES} eager />
+        {Frag && <Frag on={on} />}
       </div>
       <p className="hw-cap">
-        <b>{lead}</b> {body}
+        <b>{lead}</b> <Rich>{body}</Rich>
       </p>
     </article>
   );
 }
 
-export function HowCards() {
+export function HowCards({ cards }: { cards: SiteContent["how"]["cards"] }) {
   return (
     <>
-      {CARDS.map((c) => (
-        <Card key={c.key} kind={c.key} lead={c.lead} body={c.body} Frag={c.Frag} />
+      {cards.map((card, i) => (
+        <Card key={i} {...card} />
       ))}
     </>
   );

@@ -4,7 +4,7 @@ One PostHog project (US Cloud, id in `posthog.json`) covers the landing page and
 
 ## Setup
 
-- `src/instrumentation-client.ts` starts `posthog-js` before the page is interactive. It needs only `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`. Without it, development reports an error and production sends nothing.
+- `src/instrumentation-client.ts` starts `posthog-js` before the page is interactive. It needs only `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`. Without it, development reports an error and production sends nothing. It stays off in the site editor's preview (`/site-preview`), which isn't a visit.
 - Every event gets a `surface` property: `landing` for `/` (the `(site)` route group), `app` for everything else (`surfaceOf` in `src/lib/analytics.ts`).
 - Traffic goes through our origin at `/ahoy/*`, which `next.config.ts` rewrites to PostHog, so ad blockers don't drop it. `skipTrailingSlashRedirect` stops Next.js from 308-redirecting PostHog's trailing-slash paths. Move to PostHog's managed proxy once Berthwise has its own domain.
 
