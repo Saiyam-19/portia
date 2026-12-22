@@ -34,7 +34,7 @@ async function collect(stream: ReadableStream<Uint8Array>) {
 
 function claim(base: Partial<Claim> & { conversationId: string }): Claim {
   return {
-    turnId: `turn-${randomUUID()}`, requestId: randomUUID(), ownerId: "owner-1", fxSessionId: null, modelAlias: "model-1",
+    turnId: `turn-${randomUUID()}`, requestId: randomUUID(), ownerId: "owner-1", fxSessionId: null,
     message: null, form: null, formResponse: null, memoryContext: { kind: "none", version: 0, files: [], removed: [], notes: null },
     ...base,
   };
@@ -63,13 +63,12 @@ describe("BerthwiseAgent with the mock model", () => {
     expect(finished?.usage?.modelCalls).toBe(1);
   });
 
-  it("retries a provider that is rate-limited before it answers", async () => {
+  it("retries a model that is rate-limited before it answers", async () => {
     const mock = createMockFetch();
     let calls = 0;
     const flaky: typeof mock = async (input, init) => {
       if (++calls > 1) return mock(input, init);
-      const error = { id: "gen-x", provider: "Azure", choices: [], error: { code: 429, message: "rate-limited upstream" } };
-      return new Response(`: OPENROUTER PROCESSING\n\ndata: ${JSON.stringify(error)}\n\n`, { headers: { "content-type": "text/event-stream" } });
+      return Response.json({ error: { code: 429, message: "rate-limited" } }, { status: 429 });
     };
     const { events, finished } = await turn(setup({}, flaky), { conversationId: "c-retry", message: "hello there" });
     expect(calls).toBe(2);

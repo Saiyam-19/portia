@@ -1,6 +1,6 @@
 import 'server-only';
 import Anthropic from '@anthropic-ai/sdk';
-import { llmProvider, MAX_REQUEST_OUTPUT_TOKENS, modelIds, modelMode, OPENROUTER_BASE_URL } from '../agent/models';
+import { EFFORT, MODEL, modelMode } from '../agent/models';
 import { FILE_CONVERSION } from '../prompts';
 import { ArtifactError, fileExtension, MAX_MARKDOWN_BYTES, MAX_PDF_PAGES, MAX_SCANNED_PDF_PAGES, uploadError } from './shared';
 
@@ -72,40 +72,13 @@ const PREFACE = '> Text view generated from the original file. Check unclear tex
 const IMAGE_TYPES: Record<string, 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 const INCOMPLETE = 'The model could not produce a complete text view. Split the file or retry from Artifacts.';
 
-/** libfx 0.0.16 accepts images but has no PDF blocks; keep the adapter at the upload boundary. */
+/** libfx 0.0.16 accepts images but has no PDF blocks; keep the adapter at the upload boundary. Claude reads both natively. */
 async function nativeMarkdown(file: InputFile, options: Options) {
   const env = options.env ?? process.env;
   if (modelMode(env) !== 'live') throw new ArtifactError('This file needs multimodal conversion. Enable the existing live model configuration, then retry from Artifacts.');
   const ext = fileExtension(file.name);
   const data = Buffer.from(file.bytes).toString('base64');
   if (ext !== 'pdf' && !IMAGE_TYPES[ext]) throw new ArtifactError('This file type cannot be converted.');
-  if (llmProvider(env) === 'anthropic') return claudeMarkdown(ext, data, env, options);
-  const attachment = ext === 'pdf' ? { type: 'file', file: { filename: file.name, file_data: `data:application/pdf;base64,${data}` } }
-    : { type: 'image_url', image_url: { url: `data:${IMAGE_TYPES[ext]};base64,${data}` } };
-  const response = await (options.fetchImpl ?? fetch)(`${OPENROUTER_BASE_URL}/chat/completions`, {
-    method: 'POST', signal: AbortSignal.timeout(180_000),
-    headers: { authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: modelIds(env)['model-1'], stream: false, max_tokens: MAX_REQUEST_OUTPUT_TOKENS,
-      reasoning: { effort: 'low', exclude: true },
-      provider: { allow_fallbacks: true, data_collection: 'deny' },
-      ...(ext === 'pdf' ? { plugins: [{ id: 'file-parser', pdf: { engine: 'native' } }] } : {}),
-      messages: [
-        { role: 'system', content: FILE_CONVERSION.system },
-        { role: 'user', content: [{ type: 'text', text: FILE_CONVERSION.ask }, attachment] },
-      ],
-    }),
-  });
-  if (!response.ok) throw new ArtifactError(`File conversion is unavailable (status ${response.status}). Retry from Artifacts.`);
-  const result = await response.json() as { choices?: Array<{ message?: { content?: string }; finish_reason?: string }>; usage?: Record<string, unknown>; error?: unknown };
-  console.info('artifact_conversion', { modelAlias: 'model-1', usage: result.usage });
-  const choice = result.choices?.[0];
-  if (result.error || choice?.finish_reason !== 'stop' || !choice.message?.content?.trim()) throw new ArtifactError(INCOMPLETE);
-  return PREFACE + choice.message.content;
-}
-
-/** PDFs and images on Model 1 straight from Anthropic, which reads both natively. */
-async function claudeMarkdown(ext: string, data: string, env: Record<string, string | undefined>, options: Options) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 180_000, maxRetries: 1, ...(options.fetchImpl ? { fetch: options.fetchImpl } : {}) });
   const source = ext === 'pdf'
     ? { type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data } }
@@ -113,7 +86,7 @@ async function claudeMarkdown(ext: string, data: string, env: Record<string, str
   let message;
   try {
     message = await client.beta.messages.stream({
-      model: modelIds(env)['model-1'], max_tokens: 32_000, system: FILE_CONVERSION.system,
+      model: MODEL, max_tokens: 32_000, output_config: { effort: EFFORT }, system: FILE_CONVERSION.system,
       messages: [{ role: 'user', content: [source, { type: 'text', text: FILE_CONVERSION.ask }] }],
       fallbacks: 'default', betas: ['server-side-fallback-2026-07-01'],
     }).finalMessage();
@@ -121,7 +94,7 @@ async function claudeMarkdown(ext: string, data: string, env: Record<string, str
     if (error instanceof Anthropic.APIError) throw new ArtifactError(`File conversion is unavailable (status ${error.status ?? 'network'}). Retry from Artifacts.`);
     throw error;
   }
-  console.info('artifact_conversion', { modelAlias: 'model-1', usage: message.usage });
+  console.info('artifact_conversion', { usage: message.usage });
   const lastHop = message.content.findLastIndex(block => block.type === 'fallback');
   const markdown = message.content.slice(lastHop + 1).flatMap(block => block.type === 'text' ? [block.text] : []).join('');
   if (message.stop_reason !== 'end_turn' || !markdown.trim()) throw new ArtifactError(INCOMPLETE);

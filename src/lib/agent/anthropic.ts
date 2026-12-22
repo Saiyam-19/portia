@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlock, BetaContentBlockParam, BetaMessage, BetaMessageParam, BetaTextBlockParam, BetaTool } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { EFFORT } from "./models";
 import type { UsageLedger } from "./transport";
 
 type Fetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
@@ -22,13 +23,10 @@ type ChatBody = {
 const REPLAY_FORMAT = "anthropic-messages-v1";
 type Replay = { id: string; content: BetaContentBlockParam[] };
 
-/** Opus 5.5 and Sonnet 5.5 defaults, pinned so they never drift: an effort change starts the messages cache over. */
-const EFFORT: Record<string, "medium" | "high"> = { "claude-opus-5-5": "medium", "claude-sonnet-5-5": "high" };
-
 const BETAS = [
   "server-side-fallback-2026-07-01",
   // A thinking block whose history no longer matches is dropped instead of failing the request.
-  // Conversations never switch models and compaction keeps only a summary, so this is a safety net.
+  // History is append-only, so this matters when a deploy changes the system prompt or the model under a running conversation.
   "thinking-binding-controls-2026-08-01",
   // Each response says why its prompt missed the previous request's cache.
   "cache-diagnosis-2026-04-07",
@@ -89,7 +87,7 @@ function toMessages(body: ChatBody) {
     } else {
       const replay = replayOf(message);
       if (replay) previousId = replay.id;
-      // A turn from another provider (LLM_PROVIDER switched mid-conversation) is rebuilt from its text and tool calls.
+      // A turn from before Berthwise ran on Claude is rebuilt from its text and tool calls.
       const content = replay?.content ?? [
         ...(message.content ? [{ type: "text" as const, text: message.content }] : []),
         ...(message.tool_calls ?? []).map(call => ({ type: "tool_use" as const, id: call.id, name: call.function.name, input: JSON.parse(call.function.arguments || "{}") as unknown })),
@@ -118,7 +116,7 @@ function errorResponse(error: unknown): Response {
 }
 
 /**
- * The fetch libfx uses when `LLM_PROVIDER=anthropic`: each chat completion runs as
+ * The fetch libfx uses in live mode: each chat completion runs as
  * a streamed Messages API call on Claude and comes back as the OpenAI-style SSE
  * libfx reads. The full assistant turn (thinking signatures, tool calls, fallback
  * markers) travels in `reasoning_details` and is replayed unchanged next request.
@@ -142,7 +140,7 @@ export function createAnthropicFetch(options: { apiKey: string; ledger: UsageLed
       // Caches the whole history at its last block, on top of the tools + system breakpoint.
       cache_control: { type: "ephemeral" },
       thinking: { type: "adaptive", display: "summarized", block_binding: { prefix_mismatch_behavior: "drop_block" } },
-      ...(EFFORT[body.model] ? { output_config: { effort: EFFORT[body.model] } } : {}),
+      output_config: { effort: EFFORT },
       // On a policy decline, Anthropic reruns the request on the model's default fallback.
       fallbacks: "default",
       diagnostics: { previous_message_id: previousId },
@@ -163,7 +161,7 @@ export function createAnthropicFetch(options: { apiKey: string; ledger: UsageLed
             const event = next.value;
             if (event.type === "message_start") id = event.message.id;
             else if (event.type === "content_block_delta" && event.delta.type === "thinking_delta" && event.delta.thinking) {
-              // OpenRouter's field for reasoning text, which libfx turns into reasoning_delta lines.
+              // The field libfx reads reasoning text from, which it turns into reasoning_delta lines.
               controller.enqueue(chunk(id, body.model, delta({ role: "assistant", reasoning: event.delta.thinking })));
             }
             else if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {

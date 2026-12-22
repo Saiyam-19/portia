@@ -63,7 +63,6 @@ export async function POST(request: Request) {
       conversationId: claim.conversationId,
       ownerId: claim.ownerId,
       fxSessionId: claim.fxSessionId,
-      modelAlias: claim.modelAlias,
       message: claim.message,
       form: claim.form,
       formResponse: claim.formResponse,

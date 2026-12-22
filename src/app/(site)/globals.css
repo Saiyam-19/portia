@@ -222,7 +222,7 @@ html::-webkit-scrollbar {
     0 8px 24px -8px rgba(15, 23, 42, 0.16);
 }
 /* The hero's composer, shaped like a modern prompt box: attached files as cards over the field,
-   then a bar with a plain "+", the Fast / Thinking pills and a round send. Everything sits 10px in
+   then a bar with a plain "+" and a round send. Everything sits 10px in
    from the box's edge; the file cards' 10px radius nests in the box's 20px. The textarea grows from
    two lines to four; its own placeholder is transparent and a cascading overlay stands in while it
    is empty. */
@@ -369,61 +369,6 @@ html::-webkit-scrollbar {
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .composer-tool:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-/* Fast / Thinking, icons only (the names are in the tooltip and for screen readers): an outlined
-   pill with a filled thumb that slides between the two. Radio inputs underneath, so arrow keys move
-   between them and a screen reader hears a choice of two. */
-.composer-mode {
-  position: relative;
-  display: inline-grid;
-  grid-template-columns: 1fr 1fr;
-  flex: none;
-  height: 32px;
-  min-width: 0;
-  margin: 0;
-  padding: 3px;
-  border: none;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px rgba(var(--charcoal-rgb), 0.14);
-}
-.composer-mode-thumb {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / 2);
-  border-radius: 999px;
-  background: rgba(var(--charcoal-rgb), 0.08);
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.composer-mode[data-mode="thinking"] .composer-mode-thumb {
-  transform: translateX(100%);
-}
-.composer-mode-option {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  border-radius: 999px;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.composer-mode-option svg {
-  width: 16px;
-  height: 16px;
-}
-.composer-mode-option:hover,
-.composer-mode-option:has(input:checked) {
-  color: var(--charcoal);
-}
-.composer-mode-option:has(input:focus-visible) {
-  box-shadow: inset 0 0 0 2px var(--gold);
-}
-.composer-mode:disabled .composer-mode-option {
   cursor: default;
   opacity: 0.5;
 }

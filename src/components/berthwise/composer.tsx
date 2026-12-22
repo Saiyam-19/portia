@@ -1,24 +1,18 @@
 'use client'
 
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { Anchor, ArrowUp, AtSign, Calculator, ChevronDown, List, Scale, Ship, Sparkles, Square, Zap } from 'lucide-react'
-import type { ChatModel } from '@/lib/chat-model'
+import { Anchor, ArrowUp, AtSign, Calculator, List, Scale, Ship, Square } from 'lucide-react'
 import { PORTS } from '@/lib/berthwise/ports'
 import { cn } from '@/lib/utils'
 import { tokenize } from '@/lib/berthwise/mentions'
 import { Button, IconSwap, Kbd, Tooltip } from '@/components/berthwise/ui/button'
-import { GlideMenu, MenuItem, Popover, useDismiss } from '@/components/berthwise/ui/popover'
+import { GlideMenu, Popover, useDismiss } from '@/components/berthwise/ui/popover'
 
 const COMMANDS = [
   { cmd: '/estimate', desc: 'Estimate charges for a vessel call', icon: Calculator, fill: 'Charges for IMO 9321483 at Mumbai' },
   { cmd: '/compare', desc: 'Compare two ports line by line', icon: Scale, fill: 'Compare Mumbai vs Jaigarh pilotage' },
   { cmd: '/ports', desc: 'List supported ports & terminals', icon: List, fill: 'Which ports are supported?' },
   { cmd: '/vessel', desc: 'Look up a vessel by IMO or name', icon: Ship, fill: 'Look up vessel IMO ' },
-]
-
-export const MODELS: { id: ChatModel; name: string; icon: typeof Zap }[] = [
-  { id: 'model-1', name: 'Model 1', icon: Zap },
-  { id: 'model-2', name: 'Model 2', icon: Sparkles },
 ]
 
 type Menu =
@@ -42,62 +36,6 @@ function detectMenu(value: string, caret: number): Menu {
   return null
 }
 
-function ModelPicker({ model, onChange, disabled }: { model: ChatModel; onChange?: (m: ChatModel) => void; disabled?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const anchor = useRef<HTMLDivElement>(null)
-  useDismiss(open, () => setOpen(false), [anchor])
-  const current = MODELS.find((m) => m.id === model)!
-  if (!onChange) {
-    return (
-      <span className="inline-flex items-center gap-1 px-1.5 text-[12px] text-ink-2" title="A chat keeps the model it started with">
-        <current.icon className="size-3.5 text-ink-3" strokeWidth={2} />
-        {current.name}
-      </span>
-    )
-  }
-  return (
-    <div ref={anchor} className="relative">
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        disabled={disabled}
-        onClick={() => setOpen(!open)}
-        className="gap-1 px-2 text-ink-2"
-        trailing={
-          <ChevronDown
-            className="size-3! text-ink-3 transition-transform duration-200"
-            strokeWidth={2.4}
-            style={{ transform: open ? 'rotate(180deg)' : undefined }}
-          />
-        }
-      >
-        <current.icon className="size-3.5! text-ink-3" strokeWidth={2} />
-        {current.name}
-      </Button>
-      <Popover open={open} origin="bottom-left" className="bottom-[calc(100%+8px)] left-0 w-44">
-        <div className="px-2 pt-1 pb-1 text-[11px] font-medium text-ink-3">Model</div>
-        <GlideMenu>
-          {MODELS.map((m) => (
-            <MenuItem
-              key={m.id}
-              icon={<m.icon strokeWidth={1.9} />}
-              selected={m.id === model}
-              onSelect={() => {
-                onChange(m.id)
-                setOpen(false)
-              }}
-            >
-              <span className="block text-[12.5px] text-ink">{m.name}</span>
-            </MenuItem>
-          ))}
-        </GlideMenu>
-      </Popover>
-    </div>
-  )
-}
-
 export type ComposerHandle = { focus: () => void; set: (text: string) => void }
 
 export const Composer = forwardRef<
@@ -108,8 +46,6 @@ export const Composer = forwardRef<
     textareaRef?: React.RefObject<HTMLTextAreaElement | null>
     disabled?: boolean
     busy: boolean
-    model: ChatModel
-    onModelChange?: (m: ChatModel) => void
     onSend: (text: string) => void
     onStop: () => void
     placeholder?: string
@@ -118,7 +54,7 @@ export const Composer = forwardRef<
     attachmentPreview?: React.ReactNode
     hasAttachments?: boolean
   }
->(function Composer({ value, onChange: setValue, textareaRef, disabled, busy, model, onModelChange, onSend, onStop, placeholder, size = 'dock', attachmentControl, attachmentPreview, hasAttachments }, ref) {
+>(function Composer({ value, onChange: setValue, textareaRef, disabled, busy, onSend, onStop, placeholder, size = 'dock', attachmentControl, attachmentPreview, hasAttachments }, ref) {
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [menuClosed, setMenuClosed] = useState(false)
@@ -358,8 +294,6 @@ export const Composer = forwardRef<
               <AtSign strokeWidth={1.9} />
             </Button>
           </Tooltip>
-          <span className="mx-1 h-3.5 w-px bg-line-strong" />
-          <ModelPicker model={model} onChange={onModelChange} disabled={busy || disabled} />
 
           <div className="ml-auto flex items-center gap-1.5">
             <Tooltip label={busy ? 'Stop generating' : 'Send'} kbd={busy ? ['esc'] : ['↵']}>

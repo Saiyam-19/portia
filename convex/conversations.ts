@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { claimMemoryContext, consumeBudget, currentOwner, fail, ownedConversation, requireOwner } from "./lib/chat";
-import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
+import { vConversationState, vForm, vFormResponse, vMemoryContext, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 import { vArtifactRef, vFilesContext } from './validators';
 import { publicAnswer, uploadSources } from './lib/publicChat';
 import { artifactRef, mountedArtifacts, ownedArtifact } from './lib/artifacts';
@@ -20,7 +20,6 @@ const conversationView = v.object({
   id: v.id("conversations"),
   title: v.string(),
   pinned: v.boolean(),
-  modelAlias: vModelAlias,
   state: vConversationState,
   pendingForm: v.union(vForm, v.null()),
   updatedAt: v.number(),
@@ -47,7 +46,6 @@ function viewConversation(conversation: Doc<"conversations">) {
     id: conversation._id,
     title: conversation.title,
     pinned: conversation.pinned ?? false,
-    modelAlias: conversation.modelAlias,
     state: conversation.state,
     pendingForm: conversation.pendingForm ?? null,
     updatedAt: conversation.updatedAt,
@@ -121,15 +119,14 @@ export const turns = query({
 });
 
 export const create = mutation({
-  args: { modelAlias: v.optional(vModelAlias) },
+  args: {},
   returns: v.id("conversations"),
-  handler: async (ctx, args) => {
+  handler: async (ctx) => {
     const ownerId = await requireOwner(ctx);
     await consumeBudget(ctx, ownerId, "create");
     return await ctx.db.insert("conversations", {
       ownerId,
       title: "New conversation",
-      modelAlias: args.modelAlias ?? "model-1",
       state: "idle",
       nextOrder: 0,
       memorySeen: [],
@@ -191,7 +188,6 @@ const claimResult = v.object({
   conversationId: v.id("conversations"),
   ownerId: v.string(),
   fxSessionId: v.union(v.string(), v.null()),
-  modelAlias: vModelAlias,
   status: vTurnStatus,
   message: v.union(v.string(), v.null()),
   form: v.union(vForm, v.null()),
@@ -231,7 +227,7 @@ export const claimTurn = mutation({
       if (prior.conversationId !== conversation._id) fail("CONFLICT", "Request id already used.");
       return {
         replayed: true, turnId: prior._id, requestId: prior.requestId, conversationId: conversation._id, ownerId,
-        fxSessionId: conversation.fxSessionId ?? null, modelAlias: conversation.modelAlias, status: prior.status,
+        fxSessionId: conversation.fxSessionId ?? null, status: prior.status,
         message: null, form: null, formResponse: prior.formResponse ?? null, memoryContext: null, filesContext: null, titlePlaceholder: null,
       };
     }
@@ -303,7 +299,7 @@ export const claimTurn = mutation({
     await ctx.scheduler.runAfter(TURN_EXPIRY_MS, internal.agent.expireTurn, { turnId });
     return {
       replayed: false, turnId, requestId: args.requestId, conversationId: conversation._id, ownerId,
-      fxSessionId: conversation.fxSessionId ?? null, modelAlias: conversation.modelAlias, status: "running" as const,
+      fxSessionId: conversation.fxSessionId ?? null, status: "running" as const,
       message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext, titlePlaceholder,
     };
   },

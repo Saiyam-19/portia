@@ -1,5 +1,4 @@
 import posthog from "posthog-js";
-import type { ChatModel } from "@/lib/chat-model";
 
 /** The landing page is the `(site)` route group, which owns only `/`; everything else is the app. */
 export const surfaceOf = (pathname: string) => (pathname === "/" ? "landing" : "app");
@@ -10,7 +9,7 @@ type Events = {
   landing_prompt_submitted: { added_file_count: number }; // the composer opens with sample files; only the visitor's count
   user_signed_up: undefined;
   user_signed_in: undefined;
-  conversation_started: { model: ChatModel; from_landing_draft: boolean; attachment_count: number };
+  conversation_started: { from_landing_draft: boolean; attachment_count: number };
 };
 
 // Calls are no-ops when PostHog never initialised (no token configured).

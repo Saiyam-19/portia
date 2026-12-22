@@ -1,8 +1,8 @@
 import { createFxAgent, type FxAgentEvent, type FxHookEvent } from "libfx/node";
-import type { ModelAlias, PublicEvent } from "../chat/contracts";
+import type { PublicEvent } from "../chat/contracts";
 import { createMockFetch } from "./mock-model";
 import { createAnthropicFetch } from "./anthropic";
-import { customProvider, llmProvider, modelIds, modelMode, type ModelMode } from "./models";
+import { customProvider, MODEL, modelMode, type ModelMode } from "./models";
 import { ndjsonLines, TurnFold, type StreamLine } from "./projection";
 import { buildTurnInput, INSTRUCTIONS, portDate, type FormReply, type MemoryContext } from "./prompt";
 import type { AgentStore, TurnUsage } from "./store";
@@ -30,7 +30,6 @@ export type Claim = {
   conversationId: string;
   ownerId: string;
   fxSessionId: string | null;
-  modelAlias: ModelAlias;
   message: string | null;
   form: FormReply["form"];
   formResponse: FormReply["response"] | null;
@@ -41,7 +40,7 @@ export type Claim = {
 export type AgentDeps = {
   store: AgentStore;
   durability?: Durability;
-  /** Where shaped model requests go. Defaults to the live provider or the mock, per `PORTIA_MODEL_MODE`; set, it replaces both. */
+  /** Answers model requests in place of Claude or the mock, whichever `PORTIA_MODEL_MODE` selects. */
   upstream?: Fetch;
   /** Keeps background work alive after the response is returned, such as Next's `after()`. */
   waitUntil?: (work: Promise<unknown>) => void;
@@ -98,7 +97,6 @@ async function* untilIdle(lines: AsyncGenerator<StreamLine>, matches: (line: Str
 export class BerthwiseAgent {
   readonly fx: Agent;
   readonly mode: ModelMode;
-  private readonly modelIds: Record<ModelAlias, string>;
   private readonly store: AgentStore;
   private readonly usage = new UsageTracker();
   private readonly ledger = new UsageLedger();
@@ -114,22 +112,20 @@ export class BerthwiseAgent {
     const env = deps.env ?? process.env;
     this.store = deps.store;
     this.mode = modelMode(env);
-    this.modelIds = modelIds(env);
     this.waitUntil = deps.waitUntil ?? (work => void work);
     this.log = deps.log ?? ((message, detail) => console.error(`[agent] ${message}`, detail ?? ""));
-    const upstream = deps.upstream ?? (this.mode === "mock" ? createMockFetch({ chunkDelayMs: Number(env.PORTIA_MOCK_DELAY_MS ?? 12) }) : fetch);
-    const anthropic = !deps.upstream && this.mode === "live" && llmProvider(env) === "anthropic";
+    const upstream = deps.upstream ?? (this.mode === "mock" ? createMockFetch({ chunkDelayMs: Number(env.PORTIA_MOCK_DELAY_MS ?? 12) }) : null);
     this.fx = createFxAgent({
       name: deps.name ?? "berthwise",
-      model: this.modelIds["model-1"],
+      model: MODEL,
       instructions: INSTRUCTIONS,
       tools: createTools({ store: deps.store }),
       provider: customProvider(env),
-      // The Anthropic fetch holds its own key; libfx's credential never leaves the process there.
-      credentials: () => ({ apiKey: this.mode === "mock" || anthropic ? "unused" : env.OPENROUTER_API_KEY! }),
-      fetch: anthropic
-        ? createAnthropicFetch({ apiKey: env.ANTHROPIC_API_KEY!, ledger: this.ledger, log: this.log })
-        : createTransport({ upstream, ledger: this.ledger }),
+      // The Anthropic fetch holds its own key; libfx's credential never leaves the process.
+      credentials: () => ({ apiKey: "unused" }),
+      fetch: upstream
+        ? createTransport({ upstream, ledger: this.ledger })
+        : createAnthropicFetch({ apiKey: env.ANTHROPIC_API_KEY!, ledger: this.ledger, log: this.log }),
       ...(deps.durability ? { durability: deps.durability } : {}),
       onEvent: (event: FxAgentEvent) => {
         if (LOGGED_DIAGNOSTICS.has(event.type)) this.log(`libfx ${event.type}`, event);
@@ -196,7 +192,7 @@ export class BerthwiseAgent {
     const sessionId = claim.fxSessionId ?? await this.fx.newSessionId();
     if (!claim.fxSessionId) await this.store.attachSession(claim.turnId, sessionId);
     const scope: ToolScope = { turnId: claim.turnId, ownerId: claim.ownerId, conversationId: claim.conversationId };
-    const session = this.fx.session(sessionId, { model: this.modelIds[claim.modelAlias], context: scope });
+    const session = this.fx.session(sessionId, { model: MODEL, context: scope });
     const input = buildTurnInput({
       today: portDate(),
       memory: claim.memoryContext,

@@ -6,7 +6,7 @@ import { saveDraft } from "@/lib/chat/draft";
 import { track } from "@/lib/analytics";
 import { LANDING_EXAMPLES } from "@/lib/prompts";
 import { goToApp } from "./Handoff";
-import { Icon, type IconName } from "./icons";
+import { Icon } from "./icons";
 
 const THANKS = "Opening Berthwise…";
 
@@ -61,11 +61,6 @@ function TextCascade({ text, className }: { text: string; className?: string }) 
   return <span ref={root} className={className} aria-hidden="true" />;
 }
 
-type Mode = "fast" | "thinking";
-const MODES: { id: Mode; label: string; icon: IconName; hint: string }[] = [
-  { id: "fast", label: "Fast", icon: "lightning", hint: "a quick estimate from the headline tariff" },
-  { id: "thinking", label: "Thinking", icon: "brain", hint: "works through every tariff line, rebate and surcharge" },
-];
 /** What a port call arrives with: proforma DAs, ship particulars, tariff extracts, scans. */
 const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*";
 
@@ -90,14 +85,12 @@ function attachment(file: File): Attachment {
 /**
  * The hero's ask box: a full prompt composer whose placeholder cascades through example requests.
  * Attached files sit as cards over the field (it opens with two, as a call being prepared), and a
- * bar under it holds the attach button, the Fast / Thinking switch (the one choice users get; there
- * is no model picker) and send.
+ * bar under it holds the attach button and send.
  */
 export function Composer() {
   const [value, setValue] = useState("");
   const [sent, setSent] = useState(false);
   const [i, setI] = useState(0);
-  const [mode, setMode] = useState<Mode>("fast");
   const [files, setFiles] = useState<Attachment[]>(SAMPLE_FILES);
   const [dragging, setDragging] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -221,17 +214,6 @@ export function Composer() {
             e.target.value = "";
           }}
         />
-        <fieldset className="composer-mode" disabled={sent} data-mode={mode}>
-          <legend className="sr-only">Mode</legend>
-          <span className="composer-mode-thumb" aria-hidden="true" />
-          {MODES.map((m) => (
-            <label key={m.id} className="composer-mode-option" title={`${m.label}: ${m.hint}`}>
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
-              <Icon name={m.icon} />
-              <span className="sr-only">{m.label}</span>
-            </label>
-          ))}
-        </fieldset>
         <button type="submit" className="composer-send" aria-label="Get estimate" disabled={sent}>
           <Icon name="arrowUp" />
         </button>

@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 
-export const vModelAlias = v.union(v.literal("model-1"), v.literal("model-2"));
 export const vConversationState = v.union(
   v.literal("idle"),
   v.literal("running"),

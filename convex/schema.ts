@@ -1,13 +1,14 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vArtifactRef, vConversationState, vForm, vFormResponse, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
+import { vArtifactRef, vConversationState, vForm, vFormResponse, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 
 export default defineSchema({
   conversations: defineTable({
     ownerId: v.string(),
     title: v.string(),
     pinned: v.optional(v.boolean()),
-    modelAlias: vModelAlias,
+    /** Unused since every chat moved to one model; only older rows have it. */
+    modelAlias: v.optional(v.string()),
     /** libfx session holding the model-facing history; set once its first prompt is accepted. */
     fxSessionId: v.optional(v.string()),
     state: vConversationState,

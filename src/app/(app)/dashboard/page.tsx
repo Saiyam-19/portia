@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import Composer from '@/components/chat/composer'
 import ChatWorkspace from '@/components/dashboard/chat-workspace'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
-import type { ChatModel } from '@/lib/chat-model'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
 import { takeDraft } from '@/lib/chat/draft'
 import { track } from '@/lib/analytics'
@@ -23,14 +22,13 @@ export default function DashboardPage() {
   const [attachments, setAttachments] = useState<ArtifactRef[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [model, setModel] = useState<ChatModel>('model-1')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sendingRef = useRef(false)
   const fromDraftRef = useRef(false)
   const router = useRouter()
   const createConversation = useMutation(api.conversations.create)
 
-  // A question typed on the landing page waits here, ready to send with the chosen model.
+  // A question typed on the landing page waits here, ready to send.
   useEffect(() => {
     const draft = takeDraft()
     if (!draft) return
@@ -45,11 +43,11 @@ export default function DashboardPage() {
     setLoading(true)
     setError('')
     try {
-      const id = await createConversation({ modelAlias: model })
-      track('conversation_started', { model, from_landing_draft: fromDraftRef.current, attachment_count: attachments.length })
+      const id = await createConversation({})
+      track('conversation_started', { from_landing_draft: fromDraftRef.current, attachment_count: attachments.length })
       const requestId = crypto.randomUUID()
       const fileQuery = attachments.length ? `&files=${encodeURIComponent(attachments.map(file => file.id).join(','))}` : ''
-      router.push(`/dashboard/chat/${id}?q=${encodeURIComponent(text)}&model=${model}&request=${requestId}${fileQuery}`)
+      router.push(`/dashboard/chat/${id}?q=${encodeURIComponent(text)}&request=${requestId}${fileQuery}`)
     } catch {
       setError('Couldn’t start the conversation. Your message is saved here — please try again.')
       setLoading(false)
@@ -63,7 +61,7 @@ export default function DashboardPage() {
         <div className="flex min-h-full flex-col items-center justify-center px-5 pt-10 pb-16">
           <div className="w-full max-w-[680px]">
           <h1 className="mb-6 text-center text-[22px] font-semibold tracking-[-0.03em] text-ink">Where are we berthing today?</h1>
-          <Composer size="hero" value={message} onChange={setMessage} onSend={() => void handleSubmit()} model={model} onModelChange={setModel} loading={loading} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} />
+          <Composer size="hero" value={message} onChange={setMessage} onSend={() => void handleSubmit()} loading={loading} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} />
           {error && <Alert variant="destructive" className="mt-3"><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {STARTERS.map(prompt => (
