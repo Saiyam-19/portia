@@ -14,8 +14,10 @@ import type * as agent from "../agent.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
 import type * as conversations from "../conversations.js";
+import type * as email from "../email.js";
 import type * as http from "../http.js";
 import type * as lib_accessCodes from "../lib/accessCodes.js";
+import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_admin from "../lib/admin.js";
 import type * as lib_artifacts from "../lib/artifacts.js";
 import type * as lib_chat from "../lib/chat.js";
@@ -38,8 +40,10 @@ declare const fullApi: ApiFromModules<{
   artifacts: typeof artifacts;
   auth: typeof auth;
   conversations: typeof conversations;
+  email: typeof email;
   http: typeof http;
   "lib/accessCodes": typeof lib_accessCodes;
+  "lib/accounts": typeof lib_accounts;
   "lib/admin": typeof lib_admin;
   "lib/artifacts": typeof lib_artifacts;
   "lib/chat": typeof lib_chat;
@@ -78,4 +82,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
 };
