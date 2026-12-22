@@ -4,6 +4,7 @@ import { lazy, Suspense, useRef, useState, type ComponentType, type LazyExoticCo
 import { Dialog } from 'radix-ui'
 import { ChevronRight, X } from 'lucide-react'
 import { Button, Spinner, Tooltip } from '@/components/berthwise/ui/button'
+import { GlideMenu } from '@/components/berthwise/ui/popover'
 import type { Permission } from '@/lib/permissions'
 import { closeSettings, showSection, type allowedSections, type SectionId } from './navigation'
 import { HeaderActionsContext } from './parts'
@@ -60,14 +61,16 @@ export default function SettingsDialog({ open, sections, section, permissions }:
 function Nav({ sections, current }: { sections: Sections; current: SectionId }) {
   // Below md the menu is a strip of icons.
   return <nav aria-label="Settings sections" className="w-14 shrink-0 border-e border-line bg-sidebar p-2 md:w-60">
-    <ul className="flex flex-col gap-0.5">
-      {sections.map(section => <li key={section.id}>
-        <button type="button" onClick={() => showSection(section.id)} aria-current={section.id === current ? 'page' : undefined} title={section.label}
-          className="flex h-8 w-full items-center justify-center gap-2 rounded-[8px] text-[13px] text-ink-2 transition-colors hover:bg-hover-2 hover:text-ink aria-[current]:bg-hover-2 aria-[current]:font-medium aria-[current]:text-ink md:justify-start md:px-2">
-          <section.icon aria-hidden className="size-4 shrink-0" strokeWidth={1.8} />
-          <span className="sr-only truncate md:not-sr-only">{section.label}</span>
-        </button>
-      </li>)}
-    </ul>
+    <GlideMenu highlightClassName="inset-x-0 rounded-[8px] bg-hover-2/70">
+      <ul className="flex flex-col gap-0.5">
+        {sections.map(section => <li key={section.id} data-menu-row className="relative z-10">
+          <button type="button" onClick={() => showSection(section.id)} aria-current={section.id === current ? 'page' : undefined} title={section.label}
+            className="flex h-8 w-full items-center justify-center gap-2 rounded-[8px] text-[13px] text-ink-2 transition-colors duration-150 hover:text-ink aria-[current]:bg-hover-2 aria-[current]:font-medium aria-[current]:text-ink md:justify-start md:px-2">
+            <section.icon aria-hidden className="size-4 shrink-0" strokeWidth={1.8} />
+            <span className="sr-only truncate md:not-sr-only">{section.label}</span>
+          </button>
+        </li>)}
+      </ul>
+    </GlideMenu>
   </nav>
 }
