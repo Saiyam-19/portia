@@ -23,10 +23,10 @@ export function authHelpers(): Helpers {
 
 const disabled = () => new Response("Not found", { status: 404 });
 
-/** On the admin site, credentials are only accepted from a browser that has entered the access code. */
+/** On the admin site, signing in and asking for a reset link need a browser that has entered the access code. */
 async function post(request: Request): Promise<Response> {
   const { handler } = authHelpers();
-  if (!/\/sign-(in|up)\//.test(new URL(request.url).pathname) || !(await onAdminSite())) return handler.POST(request);
+  if (!/\/(sign-(in|up)\/|request-password-reset$)/.test(new URL(request.url).pathname) || !(await onAdminSite())) return handler.POST(request);
   if (!(await hasAdminPass())) {
     return Response.json({ message: "The access code has changed or expired. Reload the page to enter it again." }, { status: 403 });
   }

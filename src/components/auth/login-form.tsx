@@ -3,75 +3,131 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Eye, EyeOff } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { track } from '@/lib/analytics'
-import { Button, IconSwap } from '@/components/berthwise/ui/button'
+import { Button } from '@/components/berthwise/ui/button'
 import { cn } from '@/lib/utils'
 import { FIELD } from './field'
+import { PASSWORD_MISMATCH, PasswordField } from './password-field'
 
-type Tab = 'signin' | 'signup'
+type Mode = 'signin' | 'signup' | 'forgot'
 
-const ADMIN_COPY = { title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.', submit: 'Sign in' }
 const COPY = {
   signin: { title: 'Welcome back', lede: 'Sign in to pick up your port calls where you left them.', submit: 'Sign in' },
   signup: { title: 'Create your account', lede: 'Estimate port-call costs from published scales of rates.', submit: 'Create account' },
-} satisfies Record<Tab, { title: string; lede: string; submit: string }>
+  forgot: { title: 'Forgot your password?', lede: 'Enter your email and we’ll send you a link to choose a new one.', submit: 'Send the link' },
+} satisfies Record<Mode, { title: string; lede: string; submit: string }>
+const ADMIN_COPY = { ...COPY, signin: { title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.', submit: 'Sign in' } }
+
+const NOTICES: Record<string, string> = {
+  'password-changed': 'Your password is changed. Sign in with the new one.',
+  'bad-link': 'That link has expired. Sign in and we’ll email you a new one.',
+}
+
+/** Where the link in the confirmation email leads once it has been checked. */
+const callbackURL = '/auth/callback'
+const textButton = 'text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink'
 
 export default function LoginForm({ basicSignup, admin = false }: { basicSignup: boolean; admin?: boolean }) {
   const searchParams = useSearchParams()
-  const [tab, setTab] = useState<Tab>(basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin')
+  const [mode, setMode] = useState<Mode>(searchParams.has('forgot') ? 'forgot' : basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
+  const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(NOTICES[searchParams.get('notice') ?? ''] ?? null)
+  /** The email just sent; the screen then asks to look for it. */
+  const [sent, setSent] = useState<'confirm' | 'reset' | null>(null)
+  const [resent, setResent] = useState(false)
 
-  const switchTab = (next: Tab) => {
-    setTab(next)
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setConfirmation('')
+    setSent(null)
+    setResent(false)
     setError(null)
+    setNotice(null)
   }
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (mode === 'signup' && password !== confirmation) return setError(PASSWORD_MISMATCH)
     setLoading(true)
     setError(null)
+    setNotice(null)
 
     try {
-      if (tab === 'signin') {
-        const { error } = await authClient.signIn.email({ email, password })
-        if (error) setError(error.message ?? 'Sign in failed.')
+      if (mode === 'signin') {
+        const { error } = await authClient.signIn.email({ email, password, callbackURL })
+        // The password was right, and a fresh confirmation email is on its way.
+        if (error?.code === 'EMAIL_NOT_VERIFIED') setSent('confirm')
+        else if (error) setError(error.message ?? 'Sign in failed.')
         // Reset cached Better Auth/Convex state from the previous signed-out user.
         else { track('user_signed_in'); window.location.assign('/dashboard') }
-      } else {
+      } else if (mode === 'signup') {
         if (!basicSignup) { setError('Account creation is not enabled for this preview.'); return }
-        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0] })
+        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0], callbackURL })
         if (error) setError(error.message ?? 'Account creation failed.')
-        else { track('user_signed_up'); window.location.assign('/dashboard') }
+        else { track('user_signed_up'); setSent('confirm') }
+      } else {
+        const { error } = await authClient.requestPasswordReset({ email })
+        if (error) setError(error.message ?? 'Couldn’t send the link.')
+        else setSent('reset')
       }
     } catch { setError('Couldn’t connect. Please try again.') }
     finally { setLoading(false) }
   }
 
-  const copy = admin ? ADMIN_COPY : COPY[tab]
+  const resend = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const { error } = sent === 'reset' ? await authClient.requestPasswordReset({ email }) : await authClient.sendVerificationEmail({ email, callbackURL })
+      if (error) setError(error.message ?? 'Couldn’t send the email.')
+      else setResent(true)
+    } catch { setError('Couldn’t connect. Please try again.') }
+    finally { setLoading(false) }
+  }
+
+  const alert = error && <p role="alert" className="rounded-control bg-red-tint px-3 py-2 text-[13px] text-red">{error}</p>
+
+  if (sent) return (
+    <div className="w-full max-w-sm">
+      <h1 className="text-xl font-semibold tracking-tight text-ink">Check your email</h1>
+      <p role="status" className="mt-1.5 text-[13px] leading-5 text-ink-3">
+        {sent === 'confirm'
+          ? <>We sent a link to <strong className="font-medium text-ink">{email}</strong>. Open it to confirm the address and sign in.</>
+          : <>If <strong className="font-medium text-ink">{email}</strong> has an account, we sent it a link to choose a new password.</>}
+        {' '}It can take a minute, and may land in spam.
+      </p>
+      <div className="mt-6 space-y-4">
+        {alert}
+        <Button variant="secondary" size="lg" loading={loading} disabled={resent} onClick={() => void resend()} className="w-full">{resent ? 'Sent again' : 'Send it again'}</Button>
+        <p className="text-xs text-ink-3"><button type="button" onClick={() => switchMode('signin')} className={textButton}>Back to sign in</button></p>
+      </div>
+    </div>
+  )
+
+  const copy = (admin ? ADMIN_COPY : COPY)[mode]
 
   return (
     <div className="w-full max-w-sm">
       <h1 className="text-xl font-semibold tracking-tight text-ink">{copy.title}</h1>
       <p className="mt-1.5 text-[13px] leading-5 text-ink-3">{copy.lede}</p>
 
-      {!admin && <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
+      {!admin && mode !== 'forgot' && <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
         {(['signin', 'signup'] as const).map((id) => (
           <button
             key={id}
             type="button"
             role="tab"
-            aria-selected={tab === id}
+            aria-selected={mode === id}
             disabled={id === 'signup' && !basicSignup}
-            onClick={() => switchTab(id)}
+            onClick={() => switchMode(id)}
             className={cn(
               'h-7 rounded-[7px] text-[12.5px] font-medium transition-[background-color,color,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50',
-              tab === id ? 'bg-surface text-ink shadow-btn' : 'text-ink-2 hover:text-ink',
+              mode === id ? 'bg-surface text-ink shadow-btn' : 'text-ink-2 hover:text-ink',
             )}
           >
             {id === 'signin' ? 'Sign in' : 'Create account'}
@@ -79,7 +135,9 @@ export default function LoginForm({ basicSignup, admin = false }: { basicSignup:
         ))}
       </div>}
 
-      <form onSubmit={handleEmailAuth} className="mt-5 space-y-4">
+      {notice && <p role="status" className="mt-5 rounded-control bg-hover-2 px-3 py-2 text-[13px] text-ink">{notice}</p>}
+
+      <form onSubmit={submit} className="mt-5 space-y-4">
         <div>
           <label htmlFor="email" className="block text-xs font-medium text-ink-2">Email</label>
           <input
@@ -94,47 +152,36 @@ export default function LoginForm({ basicSignup, admin = false }: { basicSignup:
           />
         </div>
 
-        <div>
-          <label htmlFor="password" className="block text-xs font-medium text-ink-2">Password</label>
-          <div className="relative mt-1.5">
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              minLength={8}
-              maxLength={128}
-              autoComplete={tab === 'signin' ? 'current-password' : 'new-password'}
-              className={cn(FIELD, 'pr-10')}
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute top-1/2 right-1 -translate-y-1/2 active:scale-100"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-            >
-              <IconSwap on={showPassword} a={<Eye strokeWidth={1.9} />} b={<EyeOff strokeWidth={1.9} />} />
-            </Button>
+        {mode !== 'forgot' && <div>
+          <div className="flex items-center justify-between text-xs">
+            <label htmlFor="password" className="font-medium text-ink-2">Password</label>
+            {mode === 'signin' && <button type="button" onClick={() => switchMode('forgot')} className="text-ink-3 hover:text-ink">Forgot password?</button>}
           </div>
-        </div>
+          <PasswordField value={password} onChange={setPassword} isNew={mode === 'signup'} />
+        </div>}
 
-        {error && <p role="alert" className="rounded-control bg-red-tint px-3 py-2 text-[13px] text-red">{error}</p>}
+        {mode === 'signup' && <div>
+          <label htmlFor="confirm-password" className="block text-xs font-medium text-ink-2">Confirm password</label>
+          <PasswordField id="confirm-password" value={confirmation} onChange={setConfirmation} isNew />
+        </div>}
+
+        {alert}
 
         <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
           {loading ? 'Please wait…' : copy.submit}
         </Button>
       </form>
 
-      <p className="mt-4 text-xs text-ink-3">Password recovery by email is not available yet.</p>
-      <p className="mt-8 text-xs text-ink-3">
-        By continuing, you agree to our{' '}
-        <Link href="/terms" className="text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">Terms</Link>
-        {' '}and{' '}
-        <Link href="/privacy" className="text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink">Privacy Policy</Link>.
-      </p>
+      {mode === 'forgot' ? (
+        <p className="mt-4 text-xs text-ink-3"><button type="button" onClick={() => switchMode('signin')} className={textButton}>Back to sign in</button></p>
+      ) : (
+        <p className="mt-8 text-xs text-ink-3">
+          By continuing, you agree to our{' '}
+          <Link href="/terms" className={textButton}>Terms</Link>
+          {' '}and{' '}
+          <Link href="/privacy" className={textButton}>Privacy Policy</Link>.
+        </p>
+      )}
     </div>
   )
 }
