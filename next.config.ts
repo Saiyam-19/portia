@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
     "/api/chat": agentAssets,
     "/api/chat/*": agentAssets,
     "/api/libfx": agentAssets,
+    // Settings > Source Files shows the originals too.
+    "/api/source-files/*": ["./data/ports/**/*"],
+    // Bun, for its image optimiser, and the script it runs.
+    "/api/site-media": ["./node_modules/@oven/bun-linux-x64/bin/bun", "./src/lib/site/optimise.bun.ts"],
   },
   async redirects() {
     return onAdminHost ? [{ source: "/", has: onAdminHost, destination: "/dashboard", permanent: false }] : [];

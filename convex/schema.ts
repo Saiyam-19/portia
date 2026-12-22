@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vArtifactRef, vConversationState, vForm, vFormResponse, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
+import { vArtifactRef, vConversationState, vForm, vFormResponse, vPermission, vSegment, vSiteImage, vSitePart, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 
 export default defineSchema({
   conversations: defineTable({
@@ -65,11 +65,22 @@ export default defineSchema({
   }).index("by_conversation", ["conversationId"]),
 
   /** Accounts that sign in at the admin address, and only there. */
-  admins: defineTable({ userId: v.string(), email: v.string(), role: v.literal("master") })
+  admins: defineTable({
+    userId: v.string(),
+    email: v.string(),
+    /** Null once access is removed: the account can't sign in, but its chats are kept. */
+    role: v.union(v.literal("master"), v.id("adminRoles"), v.null()),
+  })
     .index("by_user", ["userId"])
-    .index("by_email", ["email"]),
-  /** One row: the code in front of the admin sign-in, and the pass a browser holds once it has entered it. */
-  adminAccess: defineTable({ codeHash: v.string(), pass: v.string(), updatedAt: v.number() }),
+    .index("by_email", ["email"])
+    .index("by_role", ["role"]),
+  adminRoles: defineTable({ name: v.string(), permissions: v.array(vPermission) }),
+  /** The codes that open the admin sign-in, each with the pass a browser holds once it has entered it. */
+  accessCodes: defineTable({
+    label: v.string(), codeHash: v.string(), pass: v.string(), createdAt: v.number(), lastUsedAt: v.optional(v.number()),
+  })
+    .index("by_hash", ["codeHash"])
+    .index("by_pass", ["pass"]),
 
   requestBudgets: defineTable({ ownerId: v.string(), kind: v.string(), timestamps: v.array(v.number()) })
     .index("by_owner_and_kind", ["ownerId", "kind"]),
@@ -87,4 +98,15 @@ export default defineSchema({
     .index("by_owner_and_updated_at", ["ownerId", "updatedAt"])
     .index("by_file_key", ["fileKey"])
     .searchIndex("by_name", { searchField: "name", filterFields: ["ownerId"] }),
+
+  /** Landing page sections an admin has changed, as JSON checked by src/lib/site/content.ts. The rest use its defaults. */
+  siteContent: defineTable({
+    section: vSitePart,
+    /** Set while it differs from what is live. */
+    draft: v.optional(v.string()),
+    published: v.optional(v.string()),
+  }).index("by_section", ["section"]),
+  /** Images uploaded for the landing page, optimised. `files` holds every width in `image`. */
+  siteMedia: defineTable({ name: v.string(), image: vSiteImage, files: v.array(v.id("_storage")), size: v.number(), originalSize: v.number() })
+    .index("by_src", ["image.src"]),
 });

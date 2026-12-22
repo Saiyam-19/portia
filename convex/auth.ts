@@ -9,6 +9,8 @@ import type { DataModel } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import authConfig from "./auth.config";
 import { ADMIN_HEADER, PROVISION_HEADER, basicAuthEnabled, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
+import { permissionsOf } from "./lib/admin";
+import { vPermission } from "./validators";
 
 const AUTH_BASE_PATH = "/api/auth";
 const COOKIE_PREFIX = "portia-migration";
@@ -67,8 +69,8 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
         }
         if (hookCtx.path === "/sign-in/email") {
           const email = String(hookCtx.body?.email).trim().toLowerCase();
-          const isAdmin: boolean = await ctx.runQuery(internal.admin.isAdminEmail, { email });
-          if (isAdmin !== atAdmin) {
+          const status: "none" | "active" | "removed" = await ctx.runQuery(internal.admin.adminStatus, { email });
+          if (status !== (atAdmin ? "active" : "none")) {
             throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
           }
         }
@@ -87,7 +89,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
   betterAuth(createAuthOptions(ctx));
 
 const currentUserValidator = v.union(
-  v.object({ id: v.string(), email: v.string(), name: v.string(), isAdmin: v.boolean() }),
+  v.object({ id: v.string(), email: v.string(), name: v.string(), isAdmin: v.boolean(), permissions: v.array(vPermission) }),
   v.null(),
 );
 
@@ -99,6 +101,7 @@ export const getCurrentUser = query({
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user || !isAllowedEmail(user.email)) return null;
     const admin = await ctx.db.query("admins").withIndex("by_user", q => q.eq("userId", user._id)).unique();
-    return { id: user._id, email: user.email, name: user.name, isAdmin: admin !== null };
+    if (admin && !admin.role) return null;
+    return { id: user._id, email: user.email, name: user.name, isAdmin: admin !== null, permissions: await permissionsOf(ctx, admin?.role ?? null) };
   },
 });
