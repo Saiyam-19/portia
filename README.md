@@ -51,6 +51,7 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 | `src/lib/maritime` | Charge calculator, vessel lookup, port document loader |
 | `src/lib/artifacts` | Upload conversion and storage |
 | `src/lib/prompts.ts` | Every model prompt and starter question |
+| `src/lib/site` | Landing page content: what admins can edit, its defaults, image optimising |
 | `src/components/landing` | Landing page, including the animated harbour |
 | `src/components/chat`, `dashboard`, `berthwise` | Chat workspace: messages, forms, composer, sidebar |
 | `convex/` | Schema, functions, auth, rate limits |
@@ -110,10 +111,14 @@ Accounts use email and password through Better Auth on Convex. Passwords are 8 t
 
 The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://admin.localhost:3001` locally, `https://admin.berthwise.in` in production). Leave it unset and there is no admin site.
 
-- **Access code.** `/login` on the admin address shows an access code screen. The sign-in form, and the sign-in endpoint behind it, only work after the right code. A browser stays past the screen for 12 hours or until the code changes. Attempts are limited per IP address (`PORTIA_ACCESS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
+- **Access codes.** `/login` on the admin address shows an access code screen. The sign-in form, and the sign-in endpoint behind it, only work after a right code. A browser stays past the screen for 12 hours or until its code is revoked. Attempts are limited per IP address (`PORTIA_ACCESS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
 - **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. There is no sign-up on the admin site.
 - **Seeding.** `bun run seed:admin` creates the master admin from `MASTER_ADMIN_EMAIL` and `MASTER_ADMIN_PASSWORD`, and the first code from `ACCESS_CODE`. Running it again changes nothing that already exists. In private mode, add the email to `PORTIA_ALLOWED_EMAILS` first.
-- **Changing the code.** The master admin does this under Admin settings in the account menu. Only a keyed hash is stored, so the code can't be read back. If it is lost, or `PORTIA_SERVER_SECRET` changes, delete the row in the `adminAccess` table and seed again.
+- **Settings.** Admins open these from the account menu. A section shows only if the admin's role allows it, and Convex checks the permission again on every call (`src/lib/permissions.ts`).
+  - *Site Assets* edits the landing page's copy and images as a draft, with a live preview, then publishes it. See [Landing page content](docs/codebase/site-content.md).
+  - *Source Files* shows the port documents the agent reads, Markdown and originals, view-only.
+  - *Access* manages admins, roles and access codes. The master admin can do everything and can't be changed. Nobody can change their own access or hand out a permission they don't have.
+- **Lost codes.** Only keyed hashes are stored, so codes can't be read back. If every code is lost, or `PORTIA_SERVER_SECRET` changes, empty the `accessCodes` table and seed again.
 
 To deploy, point the domain at the same Vercel project and set `ADMIN_SITE_URL` in both Vercel (before the build) and Convex. Then run the seed command against production.
 
