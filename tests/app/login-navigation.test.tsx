@@ -33,12 +33,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it.each(['signin', 'signup'])('starts a fresh authenticated document after successful %s', async tab => {
-  fixtures.tab = tab;
+it('starts a fresh authenticated document after signing in', async () => {
   await form(LoginForm({ basicSignup: true }))!.props.onSubmit!({ preventDefault() {} });
   expect(fixtures.assign).toHaveBeenCalledExactlyOnceWith('/dashboard');
   expect(fixtures.push).not.toHaveBeenCalled();
   expect(fixtures.refresh).not.toHaveBeenCalled();
+});
+it('waits for the emailed link after signing up', async () => {
+  fixtures.tab = 'signup';
+  await form(LoginForm({ basicSignup: true }))!.props.onSubmit!({ preventDefault() {} });
+  expect(fixtures.signUp).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: '/auth/callback' }));
+  expect(fixtures.assign).not.toHaveBeenCalled();
 });
 it('stays on the form after rejected credentials', async () => {
   fixtures.signIn.mockResolvedValue({ error: { message: 'Invalid credentials' } });

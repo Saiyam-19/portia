@@ -102,7 +102,13 @@ Users upload files from the composer (paperclip, drag and drop, or paste), the r
 
 ### Authentication
 
-Accounts use email and password through Better Auth on Convex. Passwords are 8 to 128 characters, with no email verification or recovery. There are two modes:
+Accounts use email and password through Better Auth on Convex. Passwords are 8 to 128 characters, and are typed twice when choosing one.
+
+- **Confirming the address.** Signing up emails a link, and the account can't sign in until it is opened. Opening it also signs in. Someone with an unconfirmed account, including anyone who signed up before this was required, gets a new link when they sign in with the right password.
+- **Forgotten passwords.** "Forgot password?" emails a link to `/reset-password`. It works once, within an hour, and ends every session. It also confirms the address.
+- **Taken addresses.** Sign-up and reset answer the same whether or not an address has an account. Only the owner of the address learns which, by email.
+
+There are two modes:
 
 - `PORTIA_AUTH_MODE=basic` lets anyone sign up.
 - `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`.
@@ -111,12 +117,16 @@ Accounts use email and password through Better Auth on Convex. Passwords are 8 t
 
 The landing page, the app and the admin site are one deployment. `SITE_URL` is the landing page (`https://berthwise.in` in production). `APP_SITE_URL` is the app (`https://app.berthwise.in`, and `http://app.localhost:3001` locally): `/` opens the app there, and `/login`, `/reset-password` and `/dashboard` on any other address redirect to it. Without `APP_SITE_URL`, both share `SITE_URL`. The landing page passes a typed question to the app in the URL's fragment, because the two can't share browser storage (`src/lib/handoff.ts`).
 
+#### Email
+
+`convex/email.ts` sends account emails through Resend, using the `@convex-dev/resend` component. They come from `no-reply@app.berthwise.in`. Addresses at `berthwise.in` itself are for employees, never for automated mail. Convex needs `RESEND_API_KEY` and won't deploy without it. Each address gets at most 3 emails a minute and 10 an hour (`PORTIA_EMAILS_PER_MINUTE` and `_PER_HOUR`); any beyond that are dropped and logged.
+
 #### Admin site
 
 The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://admin.localhost:3001` locally, `https://admin.berthwise.in` in production). Leave it unset and there is no admin site.
 
 - **Access codes.** `/login` on the admin address shows an access code screen. The sign-in form, and the sign-in endpoint behind it, only work after a right code. A browser stays past the screen for 12 hours or until its code is revoked. Attempts are limited per IP address (`PORTIA_ACCESS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
-- **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. There is no sign-up on the admin site.
+- **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. There is no sign-up on the admin site. Whoever adds an admin vouches for the address, so admins get no confirmation email. A reset link asked for on the admin site leads back there, and needs the access code first.
 - **Seeding.** `bun run seed:admin` creates the master admin from `MASTER_ADMIN_EMAIL` and `MASTER_ADMIN_PASSWORD`, and the first code from `ACCESS_CODE`. Running it again changes nothing that already exists. In private mode, add the email to `PORTIA_ALLOWED_EMAILS` first.
 - **Settings.** Admins open these from the account menu. A section shows only if the admin's role allows it, and Convex checks the permission again on every call (`src/lib/permissions.ts`).
   - *Site Assets* edits the landing page's copy and images as a draft, with a live preview, then publishes it. See [Landing page content](docs/codebase/site-content.md).
