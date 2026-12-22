@@ -68,5 +68,8 @@
     "turbo": "^2.11.13",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "optionalDependencies": {
+    "@oven/bun-linux-x64": "1.4.5"
   }
 }

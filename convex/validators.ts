@@ -1,4 +1,10 @@
 import { v } from "convex/values";
+import { PERMISSIONS } from "../src/lib/permissions";
+import { SITE_PART_IDS } from "../src/lib/site/sections";
+
+export const vPermission = v.union(...PERMISSIONS.map(permission => v.literal(permission.id)));
+export const vSitePart = v.union(...SITE_PART_IDS.map(part => v.literal(part)));
+export const vSiteImage = v.object({ src: v.string(), srcSet: v.optional(v.string()), avif: v.optional(v.string()), width: v.number(), height: v.number() });
 
 export const vConversationState = v.union(
   v.literal("idle"),

@@ -8,17 +8,21 @@
  * @module
  */
 
+import type * as access from "../access.js";
 import type * as admin from "../admin.js";
 import type * as agent from "../agent.js";
 import type * as artifacts from "../artifacts.js";
 import type * as auth from "../auth.js";
 import type * as conversations from "../conversations.js";
 import type * as http from "../http.js";
+import type * as lib_accessCodes from "../lib/accessCodes.js";
+import type * as lib_admin from "../lib/admin.js";
 import type * as lib_artifacts from "../lib/artifacts.js";
 import type * as lib_chat from "../lib/chat.js";
 import type * as lib_gate from "../lib/gate.js";
 import type * as lib_memory from "../lib/memory.js";
 import type * as lib_publicChat from "../lib/publicChat.js";
+import type * as site from "../site.js";
 import type * as validators from "../validators.js";
 
 import type {
@@ -28,17 +32,21 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  access: typeof access;
   admin: typeof admin;
   agent: typeof agent;
   artifacts: typeof artifacts;
   auth: typeof auth;
   conversations: typeof conversations;
   http: typeof http;
+  "lib/accessCodes": typeof lib_accessCodes;
+  "lib/admin": typeof lib_admin;
   "lib/artifacts": typeof lib_artifacts;
   "lib/chat": typeof lib_chat;
   "lib/gate": typeof lib_gate;
   "lib/memory": typeof lib_memory;
   "lib/publicChat": typeof lib_publicChat;
+  site: typeof site;
   validators: typeof validators;
 }>;
 

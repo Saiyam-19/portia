@@ -18,7 +18,7 @@ data/ports/<terminal-slug>/
 
 `src/lib/maritime/ports.ts` pins every mounted `.md` by SHA-256 (`PORT_ASSET_MANIFEST`). Only `.md` files are bundled into the agent routes (`next.config.ts`).
 
-Terminals still on unverified legacy copies (no original yet): `bpcl-cargo-jetty`, `bpcl-liquid-cargo-jetty`, `ictpl`, `konkan-lng-ltd`, `ranpar-finolex`, `redi`, `mumbai-cruise-terminal`.
+Terminals still on unverified legacy copies (no original yet): `bpcl-cargo-jetty`, `bpcl-liquid-cargo-jetty`, `ictpl`, `konkan-lng-ltd`, `ranpar-finolex`, `redi`, `mumbai-cruise-terminal`. The `bpcl-cargo-jetty` copy is an empty file, so the agent has no tariff for that port.
 
 ## Estimating notes
 
