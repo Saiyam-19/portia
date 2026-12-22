@@ -1,6 +1,7 @@
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { requireRunMutationCtx } from "@convex-dev/better-auth/utils";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import type { BetterAuthOptions } from "better-auth/minimal";
 import { v } from "convex/values";
@@ -35,6 +36,12 @@ function assertAuthRequestAllowed(path: string, email: unknown): void {
   }
 }
 
+/** Admin accounts belong to the admin address and all others to the app's, so one is never mailed from the other. */
+async function belongsHere(ctx: GenericCtx<DataModel>, email: string, atAdmin: boolean): Promise<boolean> {
+  const status: "none" | "active" | "removed" = await ctx.runQuery(internal.admin.adminStatus, { email: email.toLowerCase() });
+  return status === (atAdmin ? "active" : "none");
+}
+
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
   ({
     appName: "Plisto",
@@ -45,12 +52,42 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
     database: authComponent.adapter(ctx),
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: false,
+      requireEmailVerification: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }, request) => {
+        const atAdmin = hasServerSecret(request?.headers.get(ADMIN_HEADER));
+        if (!await belongsHere(ctx, user.email, atAdmin)) return;
+        // In the fragment, the token stays out of server logs and Referer headers.
+        const url = `${atAdmin ? adminUrl : appUrl}/reset-password#token=${token}`;
+        await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: user.email, kind: "reset", url });
+      },
+      // Opening the reset link proves the address just as the confirmation link does.
+      onPasswordReset: async ({ user }) => {
+        if (user.emailVerified) return;
+        await requireRunMutationCtx(ctx).runMutation(components.betterAuth.adapter.updateOne, {
+          input: { model: "user", where: [{ field: "_id", value: user.id }], update: { emailVerified: true } },
+        });
+      },
+      // Sign-up answers the same for a taken address, so only its owner learns that it is taken.
+      onExistingUserSignUp: async ({ user }) => {
+        if (!await belongsHere(ctx, user.email, false)) return;
+        await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: user.email, kind: "exists", url: `${appUrl}/login` });
+      },
+    },
+    emailVerification: {
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 24 * 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        // The link signs in, which for an admin would skip the access code.
+        if (!await belongsHere(ctx, user.email, false)) return;
+        await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: user.email, kind: "verify", url });
+      },
     },
     advanced: { cookiePrefix: COOKIE_PREFIX },
-    rateLimit: { enabled: true, storage: "database", window: 60, max: 30, customRules: { "/convex/jwks": false, "/convex/token": { window: 60, max: 120 }, "/sign-in/email": { window: 60, max: 8 }, "/sign-up/email": { window: 60, max: 4 } } },
+    rateLimit: { enabled: true, storage: "database", window: 60, max: 30, customRules: { "/convex/jwks": false, "/convex/token": { window: 60, max: 120 }, "/sign-in/email": { window: 60, max: 8 }, "/sign-up/email": { window: 60, max: 4 }, "/send-verification-email": { window: 60, max: 4 }, "/request-password-reset": { window: 60, max: 4 }, "/reset-password": { window: 60, max: 8 } } },
     hooks: {
       before: createAuthMiddleware(async (hookCtx) => {
         assertAuthRequestAllowed(hookCtx.path, hookCtx.body?.email);
@@ -70,11 +107,19 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
         }
         if (hookCtx.path === "/sign-in/email") {
           const email = String(hookCtx.body?.email).trim().toLowerCase();
-          const status: "none" | "active" | "removed" = await ctx.runQuery(internal.admin.adminStatus, { email });
-          if (status !== (atAdmin ? "active" : "none")) {
+          if (!await belongsHere(ctx, email, atAdmin)) {
             throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
           }
+          // Whoever added an admin vouched for the address. Accounts from before that was recorded need it set.
+          const { internalAdapter } = hookCtx.context;
+          if (atAdmin && (await internalAdapter.findUserByEmail(email))?.user.emailVerified === false) {
+            await internalAdapter.updateUserByEmail(email, { emailVerified: true });
+          }
         }
+      }),
+      // The made-up account returned for a taken address differs from a real one in its details.
+      after: createAuthMiddleware(async (hookCtx) => {
+        if (hookCtx.path === "/sign-up/email" && !isAPIError(hookCtx.context.returned)) return hookCtx.json({ status: true });
       }),
     },
     plugins: [

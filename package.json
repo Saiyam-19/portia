@@ -22,6 +22,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@convex-dev/better-auth": "0.13.1",
+    "@convex-dev/resend": "^0.2.10",
     "@tailwindcss/typography": "^0.5.20",
     "@uploadthing/react": "^7.3.3",
     "better-auth": "1.7.28",

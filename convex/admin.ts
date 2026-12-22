@@ -2,10 +2,11 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { createAuth } from "./auth";
+import { createVerifiedAccount } from "./lib/accounts";
 import { insertCode, hashCode } from "./lib/accessCodes";
 import { endSessions } from "./lib/admin";
 import { consumeBudget, fail, requireServer } from "./lib/chat";
-import { PROVISION_HEADER } from "./lib/gate";
+import { isAllowedEmail } from "./lib/gate";
 
 /** Trades an access code for the pass the admin site keeps in a cookie. Null when the code is wrong. */
 export const unlock = mutation({
@@ -82,18 +83,22 @@ export const seed = action({
     const existing: string | null = await ctx.runQuery(internal.admin.masterEmail, {});
     if (existing && existing !== email) fail("CONFLICT", `The master admin is already ${existing}.`);
     if (!existing) {
-      const { api } = createAuth(ctx);
-      const body = { email, password: args.password };
-      const headers = new Headers({ [PROVISION_HEADER]: args.secret });
-      // An existing account is promoted only if the seeded password opens it: sign-up is public in
-      // basic mode, so someone else may have registered this address first.
-      const { user } = await api.signUpEmail({ body: { ...body, name: "Admin" }, headers }).catch((error: { body?: { code?: string } }) => {
-        if (!error.body?.code?.startsWith("USER_ALREADY_EXISTS")) throw error;
-        return api.signInEmail({ body, headers });
-      });
+      if (!isAllowedEmail(email)) fail("INVALID_INPUT", "This address isn’t on the deployment’s allowed list (PORTIA_ALLOWED_EMAILS).");
+      let userId = (await createVerifiedAccount(ctx, { name: "Admin", email, password: args.password }))?.id;
+      if (!userId) {
+        // An existing account is promoted only if the seeded password opens it: sign-up is public in
+        // basic mode, so someone else may have registered this address first.
+        const { internalAdapter, password } = await createAuth(ctx).$context;
+        userId = (await internalAdapter.findUserByEmail(email))!.user.id;
+        const hash = (await internalAdapter.findCredentialAccount(userId))?.password;
+        if (!hash || !await password.verify({ hash, password: args.password })) {
+          fail("CONFLICT", "That address already has an account with a different password.");
+        }
+        await internalAdapter.updateUser(userId, { emailVerified: true });
+      }
       // Admin sessions only ever start behind the access code, so drop any that already exist.
-      await endSessions(ctx, user.id);
-      await ctx.runMutation(internal.admin.saveMaster, { userId: user.id, email });
+      await endSessions(ctx, userId);
+      await ctx.runMutation(internal.admin.saveMaster, { userId, email });
     }
     return { createdMaster: !existing, createdCode: await ctx.runMutation(internal.admin.saveDefaultCode, { code: args.accessCode }) };
   },

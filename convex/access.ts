@@ -3,10 +3,11 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
+import { createVerifiedAccount } from "./lib/accounts";
 import { insertCode } from "./lib/accessCodes";
 import { endSessions, permissionsOf, requirePermission, type Admin } from "./lib/admin";
 import { fail } from "./lib/chat";
-import { isAllowedEmail, PROVISION_HEADER } from "./lib/gate";
+import { isAllowedEmail } from "./lib/gate";
 import { vPermission } from "./validators";
 import type { Permission } from "../src/lib/permissions";
 
@@ -154,7 +155,7 @@ export const revokeCode = mutation({
 });
 
 // ── Accounts ─────────────────────────────────────────────────────────────────
-// There is no email service, so a generated password is shown once to whoever made it, to pass on.
+// A generated password is shown once to whoever made it, to pass on.
 
 /** 20 characters without look-alikes, about 116 bits. */
 function newPassword() {
@@ -188,7 +189,7 @@ export const insertAdmin = internalMutation({
     if (!await ctx.db.get(roleId)) fail("NOT_FOUND", "That role no longer exists.");
     requireHeld(me, await permissionsOf(ctx, roleId));
     await ctx.db.insert("admins", { userId, email, role: roleId });
-    // Creating an account also signs it in; admin sessions only start behind an access code.
+    // Admin sessions only start behind an access code.
     await endSessions(ctx, userId);
     return null;
   },
@@ -201,21 +202,15 @@ export const addAdmin = action({
     await ctx.runQuery(internal.access.checkRole, { roleId: args.roleId });
     const name = label(args.name, "The name");
     const email = args.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) fail("INVALID_INPUT", "Enter a valid email address.");
     if (!isAllowedEmail(email)) fail("INVALID_INPUT", "This address isn’t on the deployment’s allowed list (PORTIA_ALLOWED_EMAILS).");
     const password = newPassword();
-    const auth = createAuth(ctx);
-    const { user } = await auth.api.signUpEmail({
-      body: { name, email, password },
-      headers: new Headers({ [PROVISION_HEADER]: process.env.PORTIA_SERVER_SECRET ?? "" }),
-    }).catch((error: { body?: { code?: string; message?: string } }) => {
-      if (error.body?.code?.startsWith("USER_ALREADY_EXISTS")) fail("CONFLICT", "That address already has a Berthwise account. Use a different one for admin access.");
-      if (error.body?.message) fail("INVALID_INPUT", error.body.message);
-      throw error;
-    });
+    const user = await createVerifiedAccount(ctx, { name, email, password });
+    if (!user) fail("CONFLICT", "That address already has a Berthwise account. Use a different one for admin access.");
     try {
       await ctx.runMutation(internal.access.insertAdmin, { userId: user.id, email, roleId: args.roleId });
     } catch (error) {
-      await (await auth.$context).internalAdapter.deleteUser(user.id);
+      await (await createAuth(ctx).$context).internalAdapter.deleteUser(user.id);
       throw error;
     }
     return { password };
