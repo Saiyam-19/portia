@@ -5,20 +5,16 @@ import { flushSync } from "react-dom";
 import { booted } from "@/lib/landing/boot";
 import { goToHash } from "@/lib/landing/anchors";
 import { DURATION, EASE, gsap, isTouch, prefersReducedMotion } from "@/lib/landing/motion";
+import type { SiteContent } from "@/lib/site/content";
 import { LogoMark } from "./Logo";
 import { getLenis } from "./SmoothScroll";
 
 type Item = { label: string; href: string; tone?: "accent" };
 
-// "How it works" and "Ports" are same-page anchors, routed through Lenis by lib/anchors; the actions
-// open the app.
-const MAIN: Item[] = [
-  { label: "How it works", href: "#how-it-works" },
-  { label: "Ports", href: "#ports" },
-];
-const ACTIONS: Item[] = [
-  { label: "Log in", href: "/login" },
-  { label: "Try free", href: "/login?tab=signup", tone: "accent" },
+// Same-page anchors among the links are routed through Lenis by lib/anchors; the actions open the app.
+const actions = (content: SiteContent["nav"]): Item[] => [
+  { label: content.login, href: "/login" },
+  { label: content.signup, href: "/login?tab=signup", tone: "accent" },
 ];
 
 /** Shared scroll state: Lassie collapses the wordmark past 400px going down, expands going up or above 360px
@@ -165,9 +161,9 @@ function PillGroup({ items, logo, collapsed, expand, className }: { items: Item[
           </span>
         </a>
       )}
-      {items.map((item) => (
+      {items.map((item, i) => (
         <a
-          key={item.label}
+          key={i}
           href={item.href}
           className={`nav-item ${item.tone === "accent" ? "nav-item-accent" : ""}`}
           onMouseEnter={enter}
@@ -193,7 +189,7 @@ const CLOSE = { duration: 0.2, ease: "power3.out" };
  * row riding in 4px onto the sheet. The sheet lists the page's links large, then the accent action
  * full width. A link closes the sheet first, then glides to its anchor (Lenis is held while open).
  */
-function MobileNav({ collapsed }: { collapsed: boolean }) {
+function MobileNav({ content, collapsed }: { content: SiteContent["nav"]; collapsed: boolean }) {
   const nav = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const word = useRef<HTMLSpanElement>(null);
@@ -266,6 +262,7 @@ function MobileNav({ collapsed }: { collapsed: boolean }) {
   };
 
   const shown = state !== "closed";
+  const [login, signup] = actions(content);
 
   return (
     <nav ref={nav} aria-label="Main navigation" className={`nav-mobile ${shown ? "is-active" : ""}`}>
@@ -296,16 +293,14 @@ function MobileNav({ collapsed }: { collapsed: boolean }) {
       )}
       <div ref={sheet} id="mobile-sheet" className="nav-sheet" hidden={!shown} inert={state !== "open"}>
         <div ref={body} className="nav-sheet-body">
-          {[...MAIN, ...ACTIONS.filter((i) => i.tone !== "accent")].map((i) => (
-            <a key={i.label} href={i.href} className="nav-sheet-link" onClick={follow}>
-              {i.label}
+          {[...content.links, login!].map((item, i) => (
+            <a key={i} href={item.href} className="nav-sheet-link" onClick={follow}>
+              {item.label}
             </a>
           ))}
-          {ACTIONS.filter((i) => i.tone === "accent").map((i) => (
-            <a key={i.label} href={i.href} className="nav-sheet-cta" onClick={follow}>
-              {i.label}
-            </a>
-          ))}
+          <a href={signup!.href} className="nav-sheet-cta" onClick={follow}>
+            {signup!.label}
+          </a>
         </div>
       </div>
     </nav>
@@ -364,7 +359,7 @@ function useAtTop(enabled: boolean) {
  * `dock`: the hero is an inset card (the harbor hero), so at the top of the page the nav drops a
  * little and sits inside the card's corner instead of on its edge, and lifts back once scrolled.
  */
-export function Nav({ dock = false }: { dock?: boolean }) {
+export function Nav({ content, dock = false }: { content: SiteContent["nav"]; dock?: boolean }) {
   const [collapsed, setCollapsed] = useCollapsed();
   const root = useRef<HTMLDivElement>(null);
   const docked = useAtTop(dock);
@@ -383,9 +378,9 @@ export function Nav({ dock = false }: { dock?: boolean }) {
 
   return (
     <div ref={root} className={`nav-root${docked ? " is-docked" : ""}`}>
-      <PillGroup items={MAIN} logo collapsed={collapsed} expand={() => setCollapsed(false)} className="nav-main" />
-      <PillGroup items={ACTIONS} className="nav-actions" />
-      <MobileNav collapsed={collapsed} />
+      <PillGroup items={content.links} logo collapsed={collapsed} expand={() => setCollapsed(false)} className="nav-main" />
+      <PillGroup items={actions(content)} className="nav-actions" />
+      <MobileNav content={content} collapsed={collapsed} />
     </div>
   );
 }

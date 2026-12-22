@@ -1,34 +1,28 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { SiteContent } from "@/lib/site/content";
 import { ButtonLink } from "./Button";
 import { LogoMark } from "./Logo";
-
-const COLUMNS = [
-  { title: "Product", links: [["Estimate", "/login?tab=signup"], ["Compare ports", "#compare"], ["Ports", "#ports"]] },
-  { title: "Company", links: [["About", "#about"], ["Contact", "#contact"]] },
-  { title: "Legal", links: [["Privacy Policy", "#privacy"], ["Terms of Service", "#terms"]] },
-] as const;
+import { Rich } from "./Rich";
 
 /** Lassie's footer panel: closing line + CTA, link columns, and a mono colophon. */
-export function Footer() {
+export function Footer({ content }: { content: SiteContent["footer"] }) {
   return (
-    <footer className="footer">
+    <footer className="footer" id="footer">
       <div className="footer-lead">
         <p className="footer-title">
-          Port costs,
-          <br />
-          <em>before you berth.</em>
+          <Rich>{content.title}</Rich>
         </p>
-        <ButtonLink href="/login?tab=signup">Try a free estimate</ButtonLink>
+        <ButtonLink href="/login?tab=signup">{content.button}</ButtonLink>
       </div>
       <div className="footer-side">
         <div className="footer-links">
-          {COLUMNS.map((col) => (
-            <dl key={col.title}>
+          {content.columns.map((col, i) => (
+            <dl key={i}>
               <dt>{col.title}</dt>
-              {col.links.map(([label, href]) => (
-                <dd key={label}>
+              {col.links.map(({ label, href }, j) => (
+                <dd key={j}>
                   <a href={href}>{label}</a>
                 </dd>
               ))}
@@ -38,9 +32,7 @@ export function Footer() {
         <div className="footer-colophon">
           <LogoMark className="footer-mark" role="img" aria-label="Berthwise" />
           <p>
-            © 2026 Berthwise. All rights reserved.
-            <br />
-            Port-call costs, starting with India.
+            <Rich>{content.colophon}</Rich>
           </p>
         </div>
       </div>

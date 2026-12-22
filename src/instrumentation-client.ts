@@ -1,11 +1,14 @@
 import posthog from "posthog-js";
 import { surfaceOf } from "@/lib/analytics";
+import { PREVIEW_PATH } from "@/lib/site/preview";
 
 // One PostHog project covers the landing page and the app: they share an origin, so a visitor keeps
 // one anonymous id from the landing page through sign-in, where identify() ties it to their account.
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
-if (token) {
+if (window.location.pathname === PREVIEW_PATH) {
+  // The site editor's preview is not a visit.
+} else if (token) {
   posthog.init(token, {
     api_host: "/ahoy", // our reverse proxy to PostHog US, see next.config.ts
     ui_host: "https://us.posthog.com",

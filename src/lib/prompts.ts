@@ -186,12 +186,3 @@ export const STARTER_PROMPTS = [
   { label: "Browse coverage", detail: "Which ports are supported?", text: "Which ports are supported?", icon: "list" },
   { label: "Look up a vessel", detail: "Find vessel details by IMO", text: "Look up vessel IMO ", icon: "ship" },
 ] as const;
-
-/** Example asks the landing page's composer placeholder cycles through. The Mumbai figures match the design's mock estimate. */
-export const LANDING_EXAMPLES = [
-  "Port costs at Mumbai for 32,450 GRT, 48 hours",
-  "Compare Mumbai and Jaigarh for 30,000 GRT",
-  "Pilotage and towage at Paradip",
-  "Estimate a call at Kandla for IMO 9321483",
-  "Berth hire at Chennai, two days alongside",
-];

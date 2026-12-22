@@ -1,23 +1,23 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
+import type { SiteContent } from "@/lib/site/content";
 import { Button } from "./Button";
 import { LogoMark } from "./Logo";
+import { Photo } from "./Photo";
+import { Rich } from "./Rich";
 
 /** Lassie's closing card: full-bleed photo, white mark, headline and a frosted email field. */
-export function Cta() {
+export function Cta({ content }: { content: SiteContent["closing"] }) {
   const [sent, setSent] = useState(false);
   return (
     <section className="cta" id="access">
       <div className="cta-card">
-        <Image className="cta-photo" src="/media/cta.webp" alt="" fill sizes="100vw" />
+        <Photo className="cta-photo" image={content.photo} sizes="100vw" />
         <div className="cta-body">
           <LogoMark className="cta-mark" aria-hidden="true" />
           <h2 className="cta-title">
-            Plain sailing
-            <br />
-            for every port call
+            <Rich>{content.title}</Rich>
           </h2>
           <form
             className="cta-form"
@@ -34,12 +34,12 @@ export function Cta() {
               required
               autoComplete="email"
               aria-label="Your email"
-              placeholder={sent ? "Thanks. We’ll be in touch." : "Your email"}
+              placeholder={sent ? content.thanks : content.placeholder}
               disabled={sent}
               data-1p-ignore
             />
             <Button type="submit" variant="light" disabled={sent}>
-              Get started
+              {content.button}
             </Button>
           </form>
         </div>

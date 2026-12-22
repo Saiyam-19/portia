@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { saveDraft } from "@/lib/chat/draft";
 import { track } from "@/lib/analytics";
-import { LANDING_EXAMPLES } from "@/lib/prompts";
+import type { SiteContent } from "@/lib/site/content";
 import { goToApp } from "./Handoff";
 import { Icon } from "./icons";
 
@@ -68,39 +68,38 @@ const IMAGE = /^(PNG|JPE?G|GIF|WEBP|HEIC|AVIF|TIFF?)$/;
 
 type Attachment = { id: string; name: string; kind: string; size: string };
 
-/** What the hero's composer opens with, so it reads as a call being prepared. Removable like any other. */
-const SAMPLE_FILES: Attachment[] = [
-  { id: "sample:particulars", name: "Ship particulars.pdf", kind: "PDF", size: "186 KB" },
-  { id: "sample:orders", name: "Voyage orders.pdf", kind: "PDF", size: "94 KB" },
-];
+const SAMPLE = "sample:";
+
+function kindOf(name: string) {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toUpperCase().slice(0, 4) : "FILE";
+}
 
 function attachment(file: File): Attachment {
-  const dot = file.name.lastIndexOf(".");
-  const kind = dot > 0 ? file.name.slice(dot + 1).toUpperCase().slice(0, 4) : "FILE";
   const kb = file.size / 1024;
   const size = kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
-  return { id: `${file.name}:${file.size}:${file.lastModified}`, name: file.name, kind, size };
+  return { id: `${file.name}:${file.size}:${file.lastModified}`, name: file.name, kind: kindOf(file.name), size };
 }
 
 /**
  * The hero's ask box: a full prompt composer whose placeholder cascades through example requests.
- * Attached files sit as cards over the field (it opens with two, as a call being prepared), and a
- * bar under it holds the attach button and send.
+ * Attached files sit as cards over the field (it opens with samples, so it reads as a call being
+ * prepared; they are removable like any other), and a bar under it holds the attach button and send.
  */
-export function Composer() {
+export function Composer({ examples, samples }: { examples: SiteContent["hero"]["examples"]; samples: SiteContent["hero"]["files"] }) {
   const [value, setValue] = useState("");
   const [sent, setSent] = useState(false);
   const [i, setI] = useState(0);
-  const [files, setFiles] = useState<Attachment[]>(SAMPLE_FILES);
+  const [files, setFiles] = useState<Attachment[]>(() => samples.map((f, n) => ({ ...f, id: SAMPLE + n, kind: kindOf(f.name) })));
   const [dragging, setDragging] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (value || sent || prefersReducedMotion()) return;
-    const id = window.setInterval(() => setI((n) => (n + 1) % LANDING_EXAMPLES.length), 3400);
+    const id = window.setInterval(() => setI((n) => (n + 1) % examples.length), 3400);
     return () => window.clearInterval(id);
-  }, [value, sent]);
+  }, [value, sent, examples.length]);
 
   const add = (list: FileList | null) => {
     if (!list?.length) return;
@@ -141,7 +140,7 @@ export function Composer() {
         // Carry the question into the app; signing in returns to /dashboard, which picks it up.
         // Attachments stay behind: the app's composer takes uploads once the user is signed in.
         saveDraft(value);
-        track("landing_prompt_submitted", { added_file_count: files.filter((f) => !SAMPLE_FILES.includes(f)).length });
+        track("landing_prompt_submitted", { added_file_count: files.filter((f) => !f.id.startsWith(SAMPLE)).length });
         setSent(true);
         // The app has its own root layout, so this is a full page load, made under the loader cover.
         goToApp("/dashboard");
@@ -196,7 +195,7 @@ export function Composer() {
             }
           }}
         />
-        <TextCascade className="composer-placeholder" text={sent ? THANKS : LANDING_EXAMPLES[i]!} />
+        <TextCascade className="composer-placeholder" text={sent ? THANKS : examples[i] ?? ""} />
       </div>
       <div className="composer-bar">
         <button type="button" className="composer-tool" aria-label="Attach files" title="Attach files" disabled={sent} onClick={() => picker.current?.click()}>

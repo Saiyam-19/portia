@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { booted } from "@/lib/landing/boot";
+import { booted, lifted } from "@/lib/landing/boot";
 import { gsap, ScrollTrigger, SplitText } from "@/lib/landing/motion";
+import type { SiteContent } from "@/lib/site/content";
 import { Composer } from "./Composer";
+import { Rich } from "./Rich";
 import { ShipHarbor } from "./ship/ShipHarbor";
-
-const TITLE = (
-  <>
-    Know the worth,
-    <br />
-    before you berth.
-  </>
-);
 
 /**
  * Kaiko's hero: three stacked copies of the headline (gold, sea, charcoal) whose characters
@@ -20,7 +14,7 @@ const TITLE = (
  * ship sails in as the title lands. The hero fills the viewport and is sticky; the sheet starts
  * below the fold and grows to full bleed as it rises over it.
  */
-export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) {
+export function Hero({ content, sheet }: { content: SiteContent["hero"]; sheet: React.RefObject<HTMLElement | null> }) {
   const root = useRef<HTMLElement>(null);
   const [start, setStart] = useState(false);
   const [covered, setCovered] = useState(false);
@@ -120,6 +114,13 @@ export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) 
     };
   }, [sheet]);
 
+  // The site editor's preview changes the headline after the intro has split and played it.
+  useEffect(() => {
+    if (!lifted) return;
+    gsap.set(".hero-title", { visibility: "visible" });
+    gsap.set(".hero-layer-1, .hero-layer-2", { opacity: 0 });
+  }, [content.title]);
+
   return (
     <section ref={root} id="top" className={covered ? "hero is-covered" : "hero"}>
       {/* The harbour sits in the lower 45% of the hero, under the copy. */}
@@ -128,20 +129,20 @@ export function Hero({ sheet }: { sheet: React.RefObject<HTMLElement | null> }) 
       </div>
       <div className="hero-grid">
         <div className="hero-copy" data-copy>
-          <h1 className="hero-title">
+          <h1 key={content.title} className="hero-title">
             <span className="hero-glow" data-glow aria-hidden="true" />
             <span data-layer className="hero-layer hero-layer-1">
-              {TITLE}
+              <Rich>{content.title}</Rich>
             </span>
             <span data-layer className="hero-layer hero-layer-2" aria-hidden="true">
-              {TITLE}
+              <Rich>{content.title}</Rich>
             </span>
             <span data-layer className="hero-layer hero-layer-3" aria-hidden="true">
-              {TITLE}
+              <Rich>{content.title}</Rich>
             </span>
           </h1>
           <div className="hero-capture" data-rise>
-            <Composer />
+            <Composer key={JSON.stringify(content)} examples={content.examples} samples={content.files} />
           </div>
         </div>
       </div>
