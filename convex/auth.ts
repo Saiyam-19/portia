@@ -4,15 +4,16 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import type { BetterAuthOptions } from "better-auth/minimal";
 import { v } from "convex/values";
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import authConfig from "./auth.config";
-import { basicAuthEnabled, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
+import { ADMIN_HEADER, PROVISION_HEADER, basicAuthEnabled, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
 
 const AUTH_BASE_PATH = "/api/auth";
 const COOKIE_PREFIX = "portia-migration";
 const siteUrl = process.env.SITE_URL;
+const adminUrl = process.env.ADMIN_SITE_URL;
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
@@ -35,6 +36,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
   ({
     appName: "Plisto",
     baseURL: siteUrl,
+    trustedOrigins: adminUrl ? [adminUrl] : [],
     basePath: AUTH_BASE_PATH,
     secret: process.env.BETTER_AUTH_SECRET,
     database: authComponent.adapter(ctx),
@@ -51,11 +53,24 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
         assertAuthRequestAllowed(hookCtx.path, hookCtx.body?.email);
         if (
           hookCtx.path === "/sign-up/email" && !basicAuthEnabled() &&
-          !hasServerSecret(hookCtx.headers?.get("x-portia-provision-secret") ?? null)
+          !hasServerSecret(hookCtx.headers?.get(PROVISION_HEADER) ?? null)
         ) {
           throw new APIError("FORBIDDEN", {
             message: "Account provisioning is restricted.",
           });
+        }
+        // An admin account signs in at the admin address, behind the access code, and no other account
+        // does. Checked here because this endpoint is also reachable directly on the Convex site URL.
+        const atAdmin = hasServerSecret(hookCtx.headers?.get(ADMIN_HEADER));
+        if (hookCtx.path === "/sign-up/email" && atAdmin) {
+          throw new APIError("FORBIDDEN", { message: "Accounts can’t be created here." });
+        }
+        if (hookCtx.path === "/sign-in/email") {
+          const email = String(hookCtx.body?.email).trim().toLowerCase();
+          const isAdmin: boolean = await ctx.runQuery(internal.admin.isAdminEmail, { email });
+          if (isAdmin !== atAdmin) {
+            throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+          }
         }
       }),
     },
@@ -72,7 +87,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) =>
   betterAuth(createAuthOptions(ctx));
 
 const currentUserValidator = v.union(
-  v.object({ id: v.string(), email: v.string(), name: v.string() }),
+  v.object({ id: v.string(), email: v.string(), name: v.string(), isAdmin: v.boolean() }),
   v.null(),
 );
 
@@ -83,6 +98,7 @@ export const getCurrentUser = query({
     if (!portiaEnabled()) return null;
     const user = await authComponent.safeGetAuthUser(ctx);
     if (!user || !isAllowedEmail(user.email)) return null;
-    return { id: user._id, email: user.email, name: user.name };
+    const admin = await ctx.db.query("admins").withIndex("by_user", q => q.eq("userId", user._id)).unique();
+    return { id: user._id, email: user.email, name: user.name, isAdmin: admin !== null };
   },
 });

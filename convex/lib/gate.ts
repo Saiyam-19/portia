@@ -29,6 +29,10 @@ export function isAllowedEmail(email: unknown): boolean {
   const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
   return Boolean(normalized && (basicAuthEnabled() ? !normalized.endsWith(".invalid") : allowedEmails().has(normalized)));
 }
+/** Both carry the server secret. The first permits creating accounts in private mode. */
+export const PROVISION_HEADER = "x-portia-provision-secret";
+/** Set by the Next server on sign-ins at the admin address, once the browser has passed the access code. */
+export const ADMIN_HEADER = "x-berthwise-admin-secret";
 /** Constant-time comparison for the Next.js server's shared secret. */
 export function hasServerSecret(supplied: string | null | undefined): boolean {
   const expected = process.env.PORTIA_SERVER_SECRET ?? "";

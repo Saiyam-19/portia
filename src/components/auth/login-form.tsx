@@ -8,18 +8,17 @@ import { authClient } from '@/lib/auth/client'
 import { track } from '@/lib/analytics'
 import { Button, IconSwap } from '@/components/berthwise/ui/button'
 import { cn } from '@/lib/utils'
+import { FIELD } from './field'
 
 type Tab = 'signin' | 'signup'
 
+const ADMIN_COPY = { title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.', submit: 'Sign in' }
 const COPY = {
   signin: { title: 'Welcome back', lede: 'Sign in to pick up your port calls where you left them.', submit: 'Sign in' },
   signup: { title: 'Create your account', lede: 'Estimate port-call costs from published scales of rates.', submit: 'Create account' },
 } satisfies Record<Tab, { title: string; lede: string; submit: string }>
 
-const FIELD =
-  'h-9 w-full rounded-control bg-field px-3 text-[13px] text-ink shadow-hairline outline-none transition-shadow placeholder:text-ink-3 focus:ring-2 focus:ring-accent'
-
-export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
+export default function LoginForm({ basicSignup, admin = false }: { basicSignup: boolean; admin?: boolean }) {
   const searchParams = useSearchParams()
   const [tab, setTab] = useState<Tab>(basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin')
   const [email, setEmail] = useState('')
@@ -54,14 +53,14 @@ export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
     finally { setLoading(false) }
   }
 
-  const copy = COPY[tab]
+  const copy = admin ? ADMIN_COPY : COPY[tab]
 
   return (
     <div className="w-full max-w-sm">
       <h1 className="text-xl font-semibold tracking-tight text-ink">{copy.title}</h1>
       <p className="mt-1.5 text-[13px] leading-5 text-ink-3">{copy.lede}</p>
 
-      <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
+      {!admin && <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
         {(['signin', 'signup'] as const).map((id) => (
           <button
             key={id}
@@ -78,7 +77,7 @@ export default function LoginForm({ basicSignup }: { basicSignup: boolean }) {
             {id === 'signin' ? 'Sign in' : 'Create account'}
           </button>
         ))}
-      </div>
+      </div>}
 
       <form onSubmit={handleEmailAuth} className="mt-5 space-y-4">
         <div>

@@ -39,6 +39,7 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 | --- | --- |
 | `bun run dev:local` | Next and a local Convex deployment |
 | `bun run dev` | Next and your cloud Convex dev deployment |
+| `bun run seed:admin` | Creates the master admin and the first access code ([admin site](#admin-site)) |
 | `bun run typecheck` | TypeScript |
 | `bun run lint` | oxlint ([.oxlintrc.json](.oxlintrc.json)) |
 | `bun run test` | Vitest |
@@ -114,6 +115,17 @@ Accounts use email and password through Better Auth on Convex. Passwords are 8 t
 
 - `PORTIA_AUTH_MODE=basic` lets anyone sign up.
 - `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`.
+
+#### Admin site
+
+The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://admin.localhost:3001` locally, `https://admin.berthwise.in` in production). Leave it unset and there is no admin site.
+
+- **Access code.** `/login` on the admin address shows an access code screen. The sign-in form, and the sign-in endpoint behind it, only work after the right code. A browser stays past the screen for 12 hours or until the code changes. Attempts are limited per IP address (`PORTIA_ACCESS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
+- **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. There is no sign-up on the admin site.
+- **Seeding.** `bun run seed:admin` creates the master admin from `MASTER_ADMIN_EMAIL` and `MASTER_ADMIN_PASSWORD`, and the first code from `ACCESS_CODE`. Running it again changes nothing that already exists. In private mode, add the email to `PORTIA_ALLOWED_EMAILS` first.
+- **Changing the code.** The master admin does this under Admin settings in the account menu. Only a keyed hash is stored, so the code can't be read back. If it is lost, or `PORTIA_SERVER_SECRET` changes, delete the row in the `adminAccess` table and seed again.
+
+To deploy, point the domain at the same Vercel project and set `ADMIN_SITE_URL` in both Vercel (before the build) and Convex. Then run the seed command against production.
 
 The agent's Convex functions require `PORTIA_SERVER_SECRET`, and user functions require a live session from the owner. Browsers never see provider model names.
 
