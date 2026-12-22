@@ -7,7 +7,7 @@ import { claimMemoryContext, consumeBudget, currentOwner, fail, ownedConversatio
 import { vConversationState, vForm, vFormResponse, vMemoryContext, vModelAlias, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 import { vArtifactRef, vFilesContext } from './validators';
 import { publicAnswer, uploadSources } from './lib/publicChat';
-import { artifactRef, ownedArtifact } from './lib/artifacts';
+import { artifactRef, mountedArtifacts, ownedArtifact } from './lib/artifacts';
 import { MAX_CONVERSATION_FILES, MAX_TURN_ATTACHMENTS } from '../src/lib/artifacts/shared';
 import { TURN } from '../src/lib/prompts';
 
@@ -242,14 +242,15 @@ export const claimTurn = mutation({
     const attachments = await Promise.all(attachmentIds.map(id => ownedArtifact(ctx, id, ownerId)));
     if (attachments.some(file => file.status !== 'ready' || !file.markdownKey)) fail('INVALID_INPUT', 'Wait until attached files are ready. Retry failed files from Artifacts.');
     const artifactIds = [...new Set([...(conversation.artifactIds ?? []), ...attachmentIds])];
-    const available = (await Promise.all(artifactIds.map(id => ctx.db.get(id)))).filter(file => file && file.ownerId === ownerId && file.status !== 'deleting');
-    if (available.length > MAX_CONVERSATION_FILES) fail('INVALID_INPUT', `Use at most ${MAX_CONVERSATION_FILES} files per conversation. Start a new chat for more files.`);
-    const ready = available.filter(file => file!.status === 'ready' && file!.markdownKey).map(file => artifactRef(file!));
+    const pinned = (await Promise.all(artifactIds.map(id => ctx.db.get(id)))).filter(file => file && file.ownerId === ownerId && file.status !== 'deleting');
+    if (pinned.length > MAX_CONVERSATION_FILES) fail('INVALID_INPUT', `Attach at most ${MAX_CONVERSATION_FILES} files per conversation. Start a new chat for more files.`);
+    // Every ready file the owner has is mounted, attached or not; the context only announces what changed since the last turn.
+    const ready = (await mountedArtifacts(ctx, ownerId, pinned.map(file => file!._id))).map(artifactRef);
     const seen = conversation.artifactSeen ?? [];
     const full = conversation.memoryRefresh;
     const changed = ready.filter(file => full || !seen.some(old => old.id === file.id && old.revision === file.revision && old.name === file.name));
     const removed = seen.filter(old => !ready.some(file => file.id === old.id)).map(file => file.id);
-    const filesContext = changed.length || removed.length ? { files: changed, removed } : null;
+    const filesContext = changed.length || removed.length || attachments.length ? { files: changed, removed, attached: attachments.map(artifactRef) } : null;
     const message = args.message?.trim() || (attachments.length ? TURN.attachmentsOnly : undefined);
     if (message && message.length > MAX_MESSAGE_CHARS) fail("INVALID_INPUT", `Messages are limited to ${MAX_MESSAGE_CHARS} characters.`);
     const form = conversation.pendingForm ?? null;
@@ -295,7 +296,7 @@ export const claimTurn = mutation({
       pendingForm: undefined,
       nextOrder: conversation.nextOrder + 1,
       updatedAt: now,
-      artifactIds: available.map(file => file!._id),
+      artifactIds: pinned.map(file => file!._id),
       artifactSeen: ready,
       ...(conversation.nextOrder === 0 && message ? { title: titlePlaceholder ?? titleFrom(message) } : {}),
     });

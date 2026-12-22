@@ -138,7 +138,7 @@ export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close:
       <div className="mx-auto w-full max-w-5xl">
         {!panel && <>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h1 className="text-lg font-semibold tracking-tight text-ink">Your files</h1><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once, then attach them to a chat whenever you need them.</p></div>
+            <div><h1 className="text-lg font-semibold tracking-tight text-ink">Your files</h1><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once. Berthwise can read them in any of your chats, and attaching one to a message points it there.</p></div>
             <Button variant="primary" size="sm" disabled={!canUpload} onClick={openUpload} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
           </div>
           <div className="mt-6">{searchField}</div>

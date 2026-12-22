@@ -106,7 +106,7 @@ describe("BerthwiseAgent with the mock model", () => {
     const state = env.store.workspaceState.bind(env.store);
     env.store.workspaceState = async (...args) => ({ ...(await state(...args))!, artifacts: [{ ...file, markdownKey: 'private-markdown-key' }] });
     Object.assign(env.store, { artifactContent: async () => '# Contract\nAgreed pilotage: 12.50 USD per GRT.' });
-    const { events, finished } = await turn(env, { conversationId: 'attachment-loop', message: 'Read my attachment', filesContext: { files: [file], removed: [] } });
+    const { events, finished } = await turn(env, { conversationId: 'attachment-loop', message: 'Read my attachment', filesContext: { files: [file], removed: [], attached: [file] } });
     expect(events).toContainEqual(expect.objectContaining({ type: 'tool', name: 'bash', status: 'done' }));
     expect(env.store.details.get(finished!.turnId)?.sources).toEqual([{ kind: 'attachment', title: 'Contract.pdf', url: '/api/artifacts/attachedfile' }]);
     expect(finished?.status).toBe('completed');

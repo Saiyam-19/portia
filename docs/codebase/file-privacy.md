@@ -4,7 +4,7 @@
 
 The agent can read bundled references for calculations. They are outside the public directory. The workspace omits document provenance and only records consulted uploads as chat sources. The browser receives tool activity without private reasoning. Convex also filters older turns on read.
 
-Downloads and previews use the authenticated artifact route. Convex resolves the account from the active session, checks file ownership and returns a scoped identifier. Only the server retrieves storage references. The agent mounts ready attachments belonging to the conversation owner. Deletion revokes access to the file, while previous answers can retain derived information.
+Downloads and previews use the authenticated artifact route. Convex resolves the account from the active session, checks file ownership and returns a scoped identifier. Only the server retrieves storage references. Every conversation mounts its owner's ready files, attached to it or not: the 50 most recently updated, plus any attached in that conversation. Another account's conversation never mounts them. The names of mounted files go to the model at the start of each conversation, and a file's contents go to it when the agent reads that file. Deletion revokes access to the file, while previous answers can retain derived information.
 
 ## Encryption
 
