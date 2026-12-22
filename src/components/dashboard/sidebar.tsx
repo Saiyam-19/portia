@@ -11,14 +11,17 @@ import { AccountMenu } from '@/components/berthwise/account-menu'
 import { useSidebar } from '@/components/ui/sidebar'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/berthwise/ui/button'
+import type { Permission } from '@/lib/permissions'
+import { allowedSections, openSettings } from './settings/navigation'
 
-export default function Sidebar({ email, name, isAdmin }: { email: string; name: string; isAdmin: boolean }) {
+export default function Sidebar({ email, name, permissions }: { email: string; name: string; /** Null outside the admin site. */ permissions: readonly Permission[] | null }) {
   const history = usePaginatedQuery(api.conversations.list, {}, { initialNumItems: 30 })
   const search = useRef<HTMLInputElement>(null)
   const pathname = usePathname()
   const router = useRouter()
   const { open, openMobile, toggleSidebar, setOpen, setOpenMobile, isMobile } = useSidebar()
   const activeId = pathname.startsWith('/dashboard/chat/') ? pathname.split('/').at(-1) ?? null : null
+  const settings = allowedSections(permissions ?? [])[0]
   const navigate = (path: string) => { router.push(path); setOpenMobile(false) }
   const rename = useMutation(api.conversations.update).withOptimisticUpdate((store, { conversationId, title }) => {
     if (title !== undefined) optimisticallyUpdateValueInPaginatedQuery(store, api.conversations.list, {}, chat => chat.id === conversationId ? { ...chat, title: title.trim() } : chat)
@@ -60,7 +63,7 @@ export default function Sidebar({ email, name, isAdmin }: { email: string; name:
       onDelete={chat => { setDeleteError(''); setPendingDelete(chat) }}
       onNew={() => navigate('/dashboard')} onCollapse={() => isMobile ? setOpenMobile(false) : toggleSidebar()}
       searchRef={search}
-      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} onFiles={() => navigate('/dashboard/artifacts')} onSettings={isAdmin ? () => navigate('/dashboard/settings') : undefined} />}
+      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} onFiles={() => navigate('/dashboard/artifacts')} isAdmin={permissions !== null} onSettings={settings ? () => { setOpenMobile(false); openSettings(settings.id) } : undefined} />}
       footer={<>
         {history.status === 'CanLoadMore' && <Button variant="ghost" size="sm" onClick={() => history.loadMore(30)}>Load more chats</Button>}
         {history.status === 'LoadingMore' && <p role="status" className="px-2 py-3 text-xs text-ink-3">Loading more…</p>}
