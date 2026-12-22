@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
-import { saveDraft } from "@/lib/chat/draft";
 import { track } from "@/lib/analytics";
 import type { SiteContent } from "@/lib/site/content";
 import { goToApp } from "./Handoff";
@@ -139,11 +138,10 @@ export function Composer({ examples, samples }: { examples: SiteContent["hero"][
         }
         // Carry the question into the app; signing in returns to /dashboard, which picks it up.
         // Attachments stay behind: the app's composer takes uploads once the user is signed in.
-        saveDraft(value);
         track("landing_prompt_submitted", { added_file_count: files.filter((f) => !f.id.startsWith(SAMPLE)).length });
         setSent(true);
         // The app has its own root layout, so this is a full page load, made under the loader cover.
-        goToApp("/dashboard");
+        goToApp("/dashboard", value);
       }}
     >
       {files.length > 0 && (

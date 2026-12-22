@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/dashboard/theme-provider";
-import { HANDOFF_SCRIPT, HandoffCover } from "@/components/auth/handoff-cover";
+import { HandoffCover } from "@/components/auth/handoff-cover";
+import { HANDOFF_SCRIPT } from "@/lib/handoff";
 
 const inter = Inter({
   variable: "--font-inter",

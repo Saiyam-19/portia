@@ -3,13 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { LogoMark } from '@/components/landing/Logo'
-import { HANDOFF_FILL, HANDOFF_KEY } from '@/lib/handoff'
+import { HANDOFF_FILL } from '@/lib/handoff'
 
 /** Never hold the page hostage: lift by then even if an image is still on its way. */
 const MAX_WAIT = 4000
-
-/** Runs before first paint: puts the page under the cover only when the landing page handed over. */
-export const HANDOFF_SCRIPT = `try{if(sessionStorage.getItem('${HANDOFF_KEY}')){sessionStorage.removeItem('${HANDOFF_KEY}');document.documentElement.classList.add('is-handoff')}}catch(e){}`
 
 const loaded = () =>
   new Promise<void>((resolve) => {
