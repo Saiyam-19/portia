@@ -60,6 +60,7 @@ export function buildTurnInput(options: { today: string; memory: MemoryContext |
   if (options.files) {
     for (const file of options.files.files) parts.push(`file: ${JSON.stringify({ name: file.name, path: artifactPath(file.id), revision: file.revision })}`);
     for (const id of options.files.removed) parts.push(`file removed or unavailable: ${artifactPath(id)}`);
+    for (const file of options.files.attached) parts.push(`attached to this message: ${JSON.stringify({ name: file.name, path: artifactPath(file.id) })}`);
   }
   parts.push(`</context>`, "");
   if (options.formReply) parts.push(formReplyText(options.formReply));

@@ -12,8 +12,9 @@ it('accepts an attachment-only turn and rejects an empty turn', () => {
 
 it('appends file references without inserting content or changing system instructions', () => {
   const before = INSTRUCTIONS;
-  const input = buildTurnInput({ today: '2026-11-04', memory: null, message: 'Read the contract', formReply: null, files: { files: [file], removed: ['oldfile'] } });
+  const input = buildTurnInput({ today: '2026-11-04', memory: null, message: 'Read the contract', formReply: null, files: { files: [file], removed: ['oldfile'], attached: [file] } });
   expect(input).toContain('/files/artifact123.md');
+  expect(input).toContain('attached to this message: {"name":"Contract.pdf","path":"/files/artifact123.md"}');
   expect(input).toContain('Contract.pdf');
   expect(input).toContain('/files/oldfile.md');
   expect(INSTRUCTIONS).toBe(before);

@@ -8,7 +8,7 @@ import { contentHash, memorySetError, notesError } from "./lib/memory";
 import { vForm, vMemoryFile, vSegment, vUsage } from "./validators";
 import { vArtifactRef, vChatSource, vVesselDetails } from './validators';
 import { uploadSources } from './lib/publicChat';
-import { artifactRef, conversationArtifacts } from './lib/artifacts';
+import { artifactRef, mountedArtifacts } from './lib/artifacts';
 
 /**
  * Functions the agent runtime calls from the Next server: tool executions, hooks
@@ -142,7 +142,7 @@ export const workspaceState = query({
       version: head?.version ?? 0,
       files: files.map(file => ({ path: file.path, content: file.content })),
       notes: notes?.content ?? "",
-      artifacts: (await conversationArtifacts(ctx, conversation)).map(file => ({ ...artifactRef(file), markdownKey: file.markdownKey! })),
+      artifacts: (await mountedArtifacts(ctx, args.ownerId, conversation.artifactIds)).map(file => ({ ...artifactRef(file), markdownKey: file.markdownKey! })),
     };
   },
 });

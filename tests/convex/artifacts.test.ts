@@ -36,6 +36,9 @@ it('isolates artifact CRUD, attachment claims and workspace access by owner', as
   await expect(b.client.mutation(api.artifacts.beginDelete, { artifactId: file.id })).rejects.toThrow(/not found/);
   const conversationId = await b.client.mutation(api.conversations.create, {});
   await expect(b.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] })).rejects.toThrow(/not found/);
+  // Another owner's chat mounts none of these files, even though every chat mounts its own owner's library.
+  expect((await b.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), message: 'hello' })).filesContext).toBeNull();
+  expect((await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: b.ownerId }))?.artifacts).toEqual([]);
   await expect(t.query(api.artifacts.forServer, { secret: 'bad', ownerId: a.ownerId, artifactId: file.id })).rejects.toThrow(/denied/);
 });
 
@@ -43,7 +46,11 @@ it('persists attachment-only turns, sends only file changes and refreshes after 
   const t = setup(); const a = await account(t, 'a@example.com'); const file = await upload(t, a.ownerId);
   const conversationId = await a.client.mutation(api.conversations.create, {});
   const first = await a.client.mutation(api.conversations.claimTurn, { conversationId, requestId: crypto.randomUUID(), attachmentIds: [file.id] });
-  expect(first.filesContext?.files).toMatchObject([{ id: file.id, revision: 1 }]);
+  expect(first.filesContext).toMatchObject({ files: [{ id: file.id, revision: 1 }], attached: [{ id: file.id }] });
+  // A chat the file was never attached to still mounts it and tells the agent it exists.
+  const elsewhere = await a.client.mutation(api.conversations.create, {});
+  expect((await a.client.mutation(api.conversations.claimTurn, { conversationId: elsewhere, requestId: crypto.randomUUID(), message: 'hello' })).filesContext).toMatchObject({ files: [{ id: file.id }], attached: [] });
+  expect((await t.query(api.agent.workspaceState, { secret, conversationId: elsewhere, ownerId: a.ownerId }))?.artifacts).toMatchObject([{ id: file.id }]);
   const state = await t.query(api.agent.workspaceState, { secret, conversationId, ownerId: a.ownerId });
   expect(state?.artifacts).toMatchObject([{ id: file.id, markdownKey: 'markdown1' }]);
   await t.mutation(api.agent.finishTurn, { secret, turnId: first.turnId, status: 'completed', segments: [] });
