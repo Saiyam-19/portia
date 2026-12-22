@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { HANDOFF_FILL, HANDOFF_KEY } from "@/lib/handoff";
+import { appLink, HANDOFF_FILL } from "@/lib/handoff";
 import { track } from "@/lib/analytics";
 import { gsap, prefersReducedMotion } from "@/lib/landing/motion";
 import { LogoMark } from "./Logo";
@@ -10,10 +10,11 @@ import { getLenis } from "./SmoothScroll";
 /** App routes the landing page opens; links to them get the cover instead of a bare page load. */
 const APP_LINK = 'a[href^="/login"], a[href^="/dashboard"]';
 
-let open = (href: string) => window.location.assign(href);
+const openPlainly = (href: string, draft?: string) => window.location.assign(appLink(href, { draft }));
+let open = openPlainly;
 
 /** Opens the app behind the loader cover (falls back to a plain page load before it mounts). */
-export const goToApp = (href: string) => open(href);
+export const goToApp = (href: string, draft?: string) => open(href, draft);
 
 /**
  * The first-load loader, played in reverse: it slides up over the page, the emblem starts filling,
@@ -24,7 +25,7 @@ export function Handoff() {
   const [href, setHref] = useState<string | null>(null);
 
   useEffect(() => {
-    open = (next) => (prefersReducedMotion() ? window.location.assign(next) : setHref(next));
+    open = (next, draft) => (prefersReducedMotion() ? openPlainly(next, draft) : setHref(appLink(next, { cover: true, draft })));
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element | null)?.closest<HTMLAnchorElement>(APP_LINK);
@@ -42,7 +43,7 @@ export function Handoff() {
     document.addEventListener("click", onClick);
     window.addEventListener("pageshow", onShow);
     return () => {
-      open = (next) => window.location.assign(next);
+      open = openPlainly;
       document.removeEventListener("click", onClick);
       window.removeEventListener("pageshow", onShow);
     };
@@ -52,11 +53,6 @@ export function Handoff() {
     const el = root.current;
     if (!href || !el) return;
     getLenis()?.stop();
-    try {
-      sessionStorage.setItem(HANDOFF_KEY, "1");
-    } catch {
-      /* storage blocked: the app just opens without the cover */
-    }
     // Warm the next document while the cover slides.
     const hint = Object.assign(document.createElement("link"), { rel: "prefetch", href });
     document.head.append(hint);

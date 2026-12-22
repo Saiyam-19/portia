@@ -20,10 +20,13 @@ export function serverConfig() {
     throw new Error("Portia runtime configuration is invalid.");
   }
   if (!isAppOrigin(siteUrl)) throw new Error("SITE_URL must be an explicit HTTPS origin or local development origin.");
+  // Optional: without it the app shares SITE_URL with the landing page.
+  const appUrl = process.env.APP_SITE_URL || siteUrl;
+  if (!isAppOrigin(appUrl)) throw new Error("APP_SITE_URL must be an HTTPS or local development origin.");
   // Optional: without it there is no admin site.
   const adminUrl = process.env.ADMIN_SITE_URL || null;
-  if (adminUrl && (!isAppOrigin(adminUrl) || adminUrl === siteUrl)) {
-    throw new Error("ADMIN_SITE_URL must be an HTTPS or local development origin other than SITE_URL.");
+  if (adminUrl && (!isAppOrigin(adminUrl) || adminUrl === siteUrl || adminUrl === appUrl)) {
+    throw new Error("ADMIN_SITE_URL must be an HTTPS or local development origin other than SITE_URL and APP_SITE_URL.");
   }
   return { convexUrl, convexSiteUrl, serverSecret, siteUrl, adminUrl };
 }

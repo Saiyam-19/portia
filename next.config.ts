@@ -7,9 +7,11 @@ import { wgslTurbopackRule } from "@vgpu/wgsl/next";
 // the original PDFs and their images stay out of the function bundle.
 const agentAssets = ["./data/ports/**/*.md", "./node_modules/just-bash/dist/**/*"];
 
-// The admin site is this same app on its own hostname. It has no landing page.
-const adminHost = process.env.ADMIN_SITE_URL && new URL(process.env.ADMIN_SITE_URL).hostname;
-const onAdminHost = adminHost && [{ type: "host" as const, value: adminHost }];
+// The app and the admin site are this same deployment on their own hostnames, without the landing page.
+const appUrl = process.env.APP_SITE_URL;
+const hosts = (...urls: (string | undefined)[]) => urls.flatMap(url => url ? [{ type: "host" as const, value: new URL(url).hostname }] : []);
+const onAdminHost = hosts(process.env.ADMIN_SITE_URL);
+const appHosts = hosts(appUrl, process.env.ADMIN_SITE_URL);
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["just-bash"],
@@ -26,10 +28,14 @@ const nextConfig: NextConfig = {
     "/api/site-media": ["./node_modules/@oven/bun-linux-x64/bin/bun", "./src/lib/site/optimise.bun.ts"],
   },
   async redirects() {
-    return onAdminHost ? [{ source: "/", has: onAdminHost, destination: "/dashboard", permanent: false }] : [];
+    return [
+      ...appHosts.map(host => ({ source: "/", has: [host], destination: "/dashboard", permanent: false })),
+      // Once the app has its own address, every other one sends its pages there.
+      ...(appUrl ? ["/login", "/reset-password", "/dashboard/:path*"] : []).map(source => ({ source, missing: appHosts, destination: `${appUrl}${source}`, permanent: false })),
+    ];
   },
   async headers() {
-    return onAdminHost ? [{ source: "/:path*", has: onAdminHost, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }] : [];
+    return onAdminHost.length ? [{ source: "/:path*", has: onAdminHost, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }] : [];
   },
   // PostHog goes through our own origin, so ad blockers don't drop events and replays. The asset rules
   // must precede the catch-all. PostHog's API paths end in "/", which Next would otherwise 308-redirect.

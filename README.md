@@ -107,6 +107,10 @@ Accounts use email and password through Better Auth on Convex. Passwords are 8 t
 - `PORTIA_AUTH_MODE=basic` lets anyone sign up.
 - `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`.
 
+#### Addresses
+
+The landing page, the app and the admin site are one deployment. `SITE_URL` is the landing page (`https://berthwise.in` in production). `APP_SITE_URL` is the app (`https://app.berthwise.in`, and `http://app.localhost:3001` locally): `/` opens the app there, and `/login`, `/reset-password` and `/dashboard` on any other address redirect to it. Without `APP_SITE_URL`, both share `SITE_URL`. The landing page passes a typed question to the app in the URL's fragment, because the two can't share browser storage (`src/lib/handoff.ts`).
+
 #### Admin site
 
 The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://admin.localhost:3001` locally, `https://admin.berthwise.in` in production). Leave it unset and there is no admin site.
@@ -120,7 +124,7 @@ The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://ad
   - *Access* manages admins, roles and access codes. The master admin can do everything and can't be changed. Nobody can change their own access or hand out a permission they don't have.
 - **Lost codes.** Only keyed hashes are stored, so codes can't be read back. If every code is lost, or `PORTIA_SERVER_SECRET` changes, empty the `accessCodes` table and seed again.
 
-To deploy, point the domain at the same Vercel project and set `ADMIN_SITE_URL` in both Vercel (before the build) and Convex. Then run the seed command against production.
+To deploy, point the domains at the same Vercel project and set `SITE_URL`, `APP_SITE_URL` and `ADMIN_SITE_URL` in both Vercel (before the build, for Production only) and Convex. Then run the seed command against production.
 
 The agent's Convex functions require `PORTIA_SERVER_SECRET`, and user functions require a live session from the owner. Browsers never see provider model names.
 

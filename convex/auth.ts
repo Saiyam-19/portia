@@ -14,7 +14,8 @@ import { vPermission } from "./validators";
 
 const AUTH_BASE_PATH = "/api/auth";
 const COOKIE_PREFIX = "portia-migration";
-const siteUrl = process.env.SITE_URL;
+/** Where people use the app. Without its own address, that is the landing page's. */
+const appUrl = process.env.APP_SITE_URL || process.env.SITE_URL;
 const adminUrl = process.env.ADMIN_SITE_URL;
 
 export const authComponent = createClient<DataModel>(components.betterAuth);
@@ -37,7 +38,7 @@ function assertAuthRequestAllowed(path: string, email: unknown): void {
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
   ({
     appName: "Plisto",
-    baseURL: siteUrl,
+    baseURL: appUrl,
     trustedOrigins: adminUrl ? [adminUrl] : [],
     basePath: AUTH_BASE_PATH,
     secret: process.env.BETTER_AUTH_SECRET,

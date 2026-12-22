@@ -10,7 +10,7 @@ import Composer from '@/components/chat/composer'
 import ChatWorkspace from '@/components/dashboard/chat-workspace'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import type { ArtifactRef } from '@/lib/artifacts/shared'
-import { takeDraft } from '@/lib/chat/draft'
+import { takeDraft } from '@/lib/handoff'
 import { track } from '@/lib/analytics'
 import { STARTER_PROMPTS, TURN } from '@/lib/prompts'
 
