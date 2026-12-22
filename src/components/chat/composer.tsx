@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type RefObject } from 'react'
 import { Composer as VisualComposer } from '@/components/berthwise/composer'
-import type { ChatModel } from '@/lib/chat-model'
 import { Paperclip } from 'lucide-react'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { AttachmentChips, AttachmentPicker } from '@/components/artifacts/attachments'
@@ -13,9 +12,6 @@ interface Props {
   value: string
   onChange: (value: string) => void
   onSend: () => void
-  model: ChatModel
-  /** Omitted once a conversation exists: its model is fixed. */
-  onModelChange?: (model: ChatModel) => void
   loading?: boolean
   onStop?: () => void
   placeholder?: string

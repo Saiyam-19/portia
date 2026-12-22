@@ -7,7 +7,6 @@ import { ArrowDown, Loader2 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import type { ChatRequest, PublicEvent, TurnDetails } from '@/lib/chat/contracts'
 import { readEvents, responseError } from '@/lib/chat/stream-client'
-import type { ChatModel } from '@/lib/chat-model'
 import Message from './message'
 import Composer from './composer'
 import ChatWorkspace from '@/components/dashboard/chat-workspace'
@@ -81,14 +80,12 @@ function takeSubmittedTurns(items: ChatItem[]) {
   return items.splice(start)
 }
 
-export default function ChatView({ conversationId, initialMessage, initialRequestId, initialAttachmentIds = [], initialModel = 'model-1' }: { conversationId: string; initialMessage?: string; initialRequestId?: string; initialAttachmentIds?: string[]; initialModel?: ChatModel }) {
+export default function ChatView({ conversationId, initialMessage, initialRequestId, initialAttachmentIds = [] }: { conversationId: string; initialMessage?: string; initialRequestId?: string; initialAttachmentIds?: string[] }) {
   const router = useRouter()
   const conversation = useQuery(api.conversations.get, { conversationId })
   const history = usePaginatedQuery(api.conversations.turns, conversation ? { conversationId: conversation.id } : 'skip', { initialNumItems: 20 })
   const [input, setInput] = useState('')
   const [attachments, setAttachments] = useState<ArtifactRef[]>([])
-  // A conversation keeps the model it was created with: switching would restart its prompt cache.
-  const model = conversation?.modelAlias ?? initialModel
   const [streamed, setLive] = useState<Live | null>(null)
   const [localError, setLocalError] = useState('')
   const [showScrollDown, setShowScrollDown] = useState(false)
@@ -297,7 +294,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
           {showScrollDown && <Button variant="outline" size="icon-sm" className="absolute -top-10 left-1/2 -translate-x-1/2 rounded-full bg-background" aria-label="Scroll to latest message" onClick={scrollToBottom}><ArrowDown aria-hidden="true" /></Button>}
           <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-10 bg-gradient-to-b from-transparent to-page" /><div className="relative mx-auto w-full max-w-[700px]">
             {awaitingForm && <div role="status" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2 text-xs text-muted-foreground">Complete the details above, or type a reply to skip the form.</div>}
-            <Composer value={input} onChange={setInput} onSend={() => void send(input)} model={model} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
+            <Composer value={input} onChange={setInput} onSend={() => void send(input)} loading={running} onStop={() => void stopRun()} textareaRef={textareaRef} attachments={attachments} onAttachmentsChange={setAttachments} placeholder={awaitingForm ? 'Or reply in your own words…' : 'Ask a follow-up question…'} />
             <p className="mt-2 text-center text-[11px] leading-relaxed text-ink-3">Confirm estimates with the port authority before invoicing.</p>
           </div>
         </div>

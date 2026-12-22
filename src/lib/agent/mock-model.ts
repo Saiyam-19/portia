@@ -1,15 +1,15 @@
 /**
- * A stand-in for OpenRouter that speaks the same streaming Chat Completions
- * protocol, so everything above the network — libfx, tools, the workspace,
+ * A stand-in for the model that speaks the streaming Chat Completions protocol
+ * libfx reads, so everything above the network — libfx, tools, the workspace,
  * compaction, the projection — runs for real without paid inference.
  *
  * Replies follow simple keyword scripts. Prompt caching is simulated the way
  * providers do it: tokens in the longest prefix shared with the previous request
- * on the same sticky key count as cached, in 128-token blocks above 1024 tokens.
+ * of the same conversation count as cached, in 128-token blocks above 1024 tokens.
  */
 
 type Message = { role: string; content?: unknown; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>; tool_call_id?: string };
-type Body = { model: string; messages: Message[]; tools?: unknown[]; session_id?: string };
+type Body = { model: string; messages: Message[]; tools?: unknown[] };
 type ToolCall = { name: string; arguments: Record<string, unknown> };
 type Reply = { text: string } | { tool: ToolCall };
 
@@ -29,6 +29,11 @@ function content(message: Message | undefined): string {
 /** The user's words, without the context envelope the host adds. */
 function userText(message: Message | undefined) {
   return content(message).replace(/^<context>[\s\S]*?<\/context>\n*/, "").trim();
+}
+
+/** The system prompt and first user message never change within a conversation, so they identify it. */
+function conversationKey(messages: Message[]) {
+  return ["system", "user"].map(role => content(messages.find(message => message.role === role))).join("\0");
 }
 
 function cachedTokens(key: string, serialized: string) {
@@ -169,7 +174,7 @@ export function createMockFetch(options: { chunkDelayMs?: number } = {}) {
     const signal = init?.signal ?? undefined;
     const body = JSON.parse(String(init?.body ?? "{}")) as Body;
     const serialized = JSON.stringify([body.tools ?? [], body.messages]);
-    const usage = { prompt: approxTokens(serialized.length), cached: cachedTokens(body.session_id ?? "default", serialized) };
+    const usage = { prompt: approxTokens(serialized.length), cached: cachedTokens(conversationKey(body.messages), serialized) };
     const events = chunks(body, mockReply(body), usage);
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {

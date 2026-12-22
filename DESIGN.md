@@ -168,14 +168,14 @@ Standard control transitions are 150ms; sidebar/Sheet movement is 200ms. The wor
 
 ## Shapes
 
-The base radius is `--radius: 0.625rem` (10px). Current derived radii are 8px for navigation rows (`md`), 10px for controls (`lg`), 14px for tables/code blocks (`xl`), and 18px for composer, user bubbles, and vessel forms (`2xl`). Send/stop controls are 36px circles; model selection and prompt actions use pill silhouettes. These values describe the built system, including the derived 18px large corner.
+The base radius is `--radius: 0.625rem` (10px). Current derived radii are 8px for navigation rows (`md`), 10px for controls (`lg`), 14px for tables/code blocks (`xl`), and 18px for composer, user bubbles, and vessel forms (`2xl`). Send/stop controls are 36px circles; prompt actions use pill silhouettes. These values describe the built system, including the derived 18px large corner.
 
 ## Components
 
 - **Buttons:** Use existing default, outline, ghost, and link variants. Neutral filled controls commit actions; quiet actions remain ghost/outline. Preserve focus rings, disabled opacity, accessible names for icon-only actions, and shadcn keyboard behavior.
 - **Navigation:** Plisto anchor/wordmark, New conversation, title search, date-grouped history, and account/appearance menu. Active rows use sidebar accent and medium weight with `aria-current`; long titles truncate with a title attribute. Preserve skeleton, empty, no-match, retry, and sign-out-error states.
-- **Composer:** A native form around InputGroup/Textarea, model selector in the footer, send/stop circle at the right. Text grows from 80px to a 200px cap. Enter submits; Shift+Enter adds a line; IME composition must not submit. Empty/loading submission is guarded. During streaming, keep the field readable and offer Stop response.
-- **Models:** Show only Model 1 and Model 2 through the shadcn Select. Keep provider identities out of the interface.
+- **Composer:** A native form around InputGroup/Textarea, send/stop circle at the right. Text grows from 80px to a 200px cap. Enter submits; Shift+Enter adds a line; IME composition must not submit. Empty/loading submission is guarded. During streaming, keep the field readable and offer Stop response.
+- **Model:** There is one model and no selector. Keep model and provider names out of the interface.
 - **Messages:** Neutral user bubble; open assistant Markdown with a small Plisto label. Preserve links, code, accessible scrolling tables, tool statuses, and copy feedback. Copy is visible on mobile and appears on hover or keyboard focus on desktop.
 - **Vessel forms:** Inline bordered card using labelled shadcn fields/radios. Required fields gate Continue; Cancel and optional context remain available. Submitted/cancelled summaries replace completed forms. A pending form replaces the composer with a continuation status.
 - **Feedback:** Use nearby descriptive text and existing Alert/status primitives. Keep failed drafts available, provide history retry, and retain the estimate caveat. Do not present synthetic fixtures as real product data.
@@ -187,7 +187,7 @@ The base radius is `--radius: 0.625rem` (10px). Current derived radii are 8px fo
 - **Do** keep tables and code locally scrollable on narrow screens.
 - **Do** preserve authentication, saved history, streaming, citations, calculation contracts, and form continuation.
 - **Don't** introduce decorative cards around ordinary assistant prose.
-- **Don't** expose provider/model identifiers beyond the two public aliases.
+- **Don't** expose provider or model names.
 - **Don't** add mock names, unsupported integrations, or claims of current tariff accuracy to connected screens.
 - **Don't** apply this scoped chat direction as an assumed product-wide rebrand.
 \n## Memory controls\n\nThe header Memory button expands an inline, scrollable region above the conversation. Existing neutral tokens, button variants and reading-column alignment are preserved. Saved facts have individual Forget actions; current-chat working notes have a separate section. Forgetting also invalidates notes, while chat history remains. Loading, empty, error/retry and clear-all confirmation states are explicit. Desktop/mobile populated light-theme screenshots are synthetic acceptance data; live behavior evidence is in docs/memory-integration-acceptance.md.\n

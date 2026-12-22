@@ -22,6 +22,6 @@ One PostHog project (US Cloud, id in `posthog.json`) covers the landing page and
 | `landing_cta_clicked` | A landing link into the app (`Handoff`) | `destination` |
 | `landing_prompt_submitted` | Hero composer sent | `added_file_count` (the composer's sample files excluded) |
 | `user_signed_up` / `user_signed_in` | Login form, on success | none |
-| `conversation_started` | New chat from the dashboard | `model`, `from_landing_draft`, `attachment_count` |
+| `conversation_started` | New chat from the dashboard | `from_landing_draft`, `attachment_count` |
 
 Pageviews, page leaves, clicks, web vitals and session replay are captured automatically.

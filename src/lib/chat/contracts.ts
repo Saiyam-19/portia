@@ -6,8 +6,6 @@ export type TurnDetails = NonNullable<Doc<"turns">["details"]>;
 export type ChatSource = TurnDetails["sources"][number];
 export type VesselDetails = TurnDetails["vessels"][number];
 
-export const modelAliasSchema = z.enum(["model-1", "model-2"]);
-export type ModelAlias = z.infer<typeof modelAliasSchema>;
 
 /** One flat object rather than a union per type: the schema is sent with every request, so it stays small. */
 export const formFieldSchema = z.object({

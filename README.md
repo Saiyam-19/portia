@@ -10,7 +10,7 @@ The marketing site is served at `/` and the app at `/dashboard`. `/chat` redirec
 | --- | --- |
 | Web app | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/Radix |
 | Agent | [libfx](https://fx.sh/docs) durable sessions, a [just-bash](https://www.npmjs.com/package/just-bash) workspace for each conversation |
-| Models | OpenRouter (default) or Anthropic's API. Users only ever see "Model 1" and "Model 2" |
+| Model | Claude Sonnet 5.6 at high effort, on Anthropic's API. There is no model choice, and the UI never names it |
 | Backend | Convex: accounts (Better Auth), conversations, a display copy of each turn, memory, artifacts |
 | File storage | UploadThing |
 | Hosting | Vercel, with Vercel Workflow for durable turns |
@@ -26,12 +26,7 @@ You need Node 24 and bun. `bun.lock` is the only lockfile. Installs only take pa
 
 Both commands start Next (`http://localhost:3001`) and Convex together in Turborepo's TUI. The host and port are fixed so the auth's trusted origin can't drift.
 
-The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted stream that exercises tools, forms, memory, caching and compaction without any network calls. Set `PORTIA_MODEL_MODE=live` for real models. Live mode also needs `LLM_ALLOW_PAID=true` and the key for the provider that `LLM_PROVIDER` names:
-
-| `LLM_PROVIDER` | Model 1 / Model 2 | Key |
-| --- | --- | --- |
-| `openrouter` (default) | GPT-6.1 Terra / DeepSeek V4.1 Flash | `OPENROUTER_API_KEY` |
-| `anthropic` | Claude Opus 5.5 / Claude Sonnet 5.5 | `ANTHROPIC_API_KEY` |
+The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted stream that exercises tools, forms, memory, caching and compaction without any network calls. Set `PORTIA_MODEL_MODE=live` for the real model. Live mode also needs `LLM_ALLOW_PAID=true` and `ANTHROPIC_API_KEY`. The model and its effort are set in `src/lib/agent/models.ts`. Chats and file conversion both use them; only chat titles come from a smaller model (`src/lib/agent/title.ts`).
 
 ### Scripts
 
@@ -75,13 +70,8 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
   - `calculate_charge_batch`, for decimal arithmetic
   - `search_vessels` and `get_vessel`
   - `ask_user_input`, which shows assumptions and asks for missing inputs, including cargo type and quantity for cargo calls. Answers arrive as the next prompt.
-- **Caching.** The system prompt and the tool list are identical on every request. Anything that varies (the date, memory, form answers, attachments) goes in a `<context>` block at the start of each user turn. History is therefore append-only, and every request reuses the cached prefix. The transport also handles these:
-  - It keeps each conversation on one provider while its cache is warm.
-  - It turns off provider data collection.
-  - It adds cache breakpoints where a model needs them.
-  - It records cached-token usage.
-  - An error that comes back before any output is returned as an HTTP error, so libfx retries it.
-- **Limits.** Each turn allows at most 24 model calls and expires after 15 minutes. A conversation can run one turn at a time, and each user has rolling request limits. Output is capped at 8,192 tokens per request. Compaction runs at about 300k tokens on OpenRouter and about 400k on Anthropic (`PORTIA_CONTEXT_WINDOW` lowers this). After compaction, the next turn sends memory and notes again in full.
+- **Caching.** The system prompt and the tool list are identical on every request. Anything that varies (the date, memory, form answers, attachments) goes in a `<context>` block at the start of each user turn. History is therefore append-only, and every request reuses the cached prefix. The Anthropic adapter (`src/lib/agent/anthropic.ts`) sets the cache breakpoints and records cached-token usage. An error that comes back before any output is returned as an HTTP error, so libfx retries it.
+- **Limits.** Each turn allows at most 24 model calls and expires after 15 minutes. A conversation can run one turn at a time, and each user has rolling request limits. Compaction runs at about 400k tokens (`PORTIA_CONTEXT_WINDOW` lowers this). After compaction, the next turn sends memory and notes again in full.
 
 ### Port documents
 
@@ -105,7 +95,7 @@ Users upload files from the composer (paperclip, drag and drop, or paste), the r
 
 - **Accepted types.** PDF, DOCX, XLSX, Markdown, UTF-8 text, CSV, JSON, PNG, JPEG, WebP and GIF.
 - **Limits.** 16 MB per file, 4 files per message, 20 attached per conversation, 50 mounted per conversation, 256 KB per text view, and 100 PDF pages (10 for scanned PDFs). Upload batches have their own rolling limit (`PORTIA_UPLOADS_PER_MINUTE` and `_PER_HOUR`, 10 and 60 by default).
-- **Conversion.** Text PDFs, Word files (keeping headings, lists and tables) and Excel files are converted locally. Images and scanned pages each go through one bounded Model 1 call. If a replacement fails to convert, the previous version stays in use.
+- **Conversion.** Text PDFs, Word files (keeping headings, lists and tables) and Excel files are converted locally. Images and scanned pages each go through one bounded model call. If a replacement fails to convert, the previous version stays in use.
 - **Storage.** The browser encrypts originals before upload. The server encrypts Markdown views and checks ownership before serving either version. Set `UPLOADTHING_TOKEN` and a separate, stable `ARTIFACT_ENCRYPTION_KEY` on the Next server. Follow [file privacy and migration](docs/codebase/file-privacy.md) before rolling out to an existing installation.
 - **Safety.** Chat answers show images as links and never load them, so a prompt injection can't leak data through an image URL. Deleting an artifact removes future access to it, but text that is already in a chat stays there.
 
