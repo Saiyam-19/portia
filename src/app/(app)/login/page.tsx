@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import AccessCodeForm from "@/components/auth/access-code-form";
 import LoginForm from "@/components/auth/login-form";
 import { RetroDither } from "@/components/canvasui/RetroDither";
 import { LogoMark } from "@/components/landing/Logo";
+import { hasAdminPass, onAdminSite } from "@/lib/auth/admin";
 import { portiaEnabled } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +20,10 @@ function Wordmark({ className }: { className?: string }) {
   );
 }
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const enabled = portiaEnabled();
+  const admin = enabled && await onAdminSite();
+  const locked = admin && !(await hasAdminPass());
   return (
     <main className="app-root grid min-h-dvh bg-page lg:grid-cols-2">
       {/* The photo half: dithered to retro pixels under a lens that follows the cursor. */}
@@ -33,9 +38,9 @@ export default function LoginPage() {
       <section className="flex flex-col px-6 py-8 sm:px-10">
         <Wordmark className="text-ink lg:hidden" />
         <div className="flex flex-1 items-center justify-center py-10">
-          {portiaEnabled() ? (
+          {locked ? <AccessCodeForm /> : enabled ? (
             <Suspense>
-              <LoginForm basicSignup={process.env.PORTIA_AUTH_MODE === "basic"} />
+              <LoginForm admin={admin} basicSignup={!admin && process.env.PORTIA_AUTH_MODE === "basic"} />
             </Suspense>
           ) : (
             <div className="w-full max-w-sm">

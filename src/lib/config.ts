@@ -1,6 +1,12 @@
 import "server-only";
 import { isDeploymentUrl } from "../../convex/lib/gate";
 
+function isAppOrigin(url: string): boolean {
+  const { origin, protocol, hostname } = new URL(url);
+  const local = hostname === "127.0.0.1" || hostname === "localhost" || hostname.endsWith(".localhost");
+  return origin === url && (protocol === "https:" || (protocol === "http:" && local));
+}
+
 /** Validated runtime configuration shared by auth, chat and agent routes. */
 export function serverConfig() {
   const deployment = process.env.PORTIA_CONVEX_DEPLOYMENT;
@@ -13,11 +19,13 @@ export function serverConfig() {
       !serverSecret || serverSecret.length < 32 || !siteUrl) {
     throw new Error("Portia runtime configuration is invalid.");
   }
-  const site = new URL(siteUrl);
-  if (site.origin !== siteUrl || (site.protocol !== "https:" && !(site.protocol === "http:" && ["localhost", "127.0.0.1"].includes(site.hostname)))) {
-    throw new Error("SITE_URL must be an explicit HTTPS origin or local development origin.");
+  if (!isAppOrigin(siteUrl)) throw new Error("SITE_URL must be an explicit HTTPS origin or local development origin.");
+  // Optional: without it there is no admin site.
+  const adminUrl = process.env.ADMIN_SITE_URL || null;
+  if (adminUrl && (!isAppOrigin(adminUrl) || adminUrl === siteUrl)) {
+    throw new Error("ADMIN_SITE_URL must be an HTTPS or local development origin other than SITE_URL.");
   }
-  return { convexUrl, convexSiteUrl, serverSecret, siteUrl };
+  return { convexUrl, convexSiteUrl, serverSecret, siteUrl, adminUrl };
 }
 
 export function portiaEnabled(): boolean {

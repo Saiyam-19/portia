@@ -63,6 +63,13 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_conversation", ["conversationId"]),
 
+  /** Accounts that sign in at the admin address, and only there. */
+  admins: defineTable({ userId: v.string(), email: v.string(), role: v.literal("master") })
+    .index("by_user", ["userId"])
+    .index("by_email", ["email"]),
+  /** One row: the code in front of the admin sign-in, and the pass a browser holds once it has entered it. */
+  adminAccess: defineTable({ codeHash: v.string(), pass: v.string(), updatedAt: v.number() }),
+
   requestBudgets: defineTable({ ownerId: v.string(), kind: v.string(), timestamps: v.array(v.number()) })
     .index("by_owner_and_kind", ["ownerId", "kind"]),
 

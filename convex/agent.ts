@@ -1,23 +1,16 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { conversationNotes, memoryFiles, memoryHead, seenAfterWrite } from "./lib/chat";
-import { hasServerSecret, portiaEnabled } from "./lib/gate";
+import { conversationNotes, memoryFiles, memoryHead, requireServer, seenAfterWrite } from "./lib/chat";
 import { contentHash, memorySetError, notesError } from "./lib/memory";
 import { vForm, vMemoryFile, vSegment, vUsage } from "./validators";
 import { vArtifactRef, vChatSource, vVesselDetails } from './validators';
 import { uploadSources } from './lib/publicChat';
 import { artifactRef, mountedArtifacts } from './lib/artifacts';
 
-/**
- * Functions the agent runtime calls from the Next server: tool executions, hooks
- * and queue deliveries run without a user session, so each call carries the
- * deployment's server secret instead.
- */
-function requireServer(secret: string) {
-  if (!portiaEnabled() || !hasServerSecret(secret)) throw new ConvexError({ code: "FORBIDDEN", message: "Server access denied." });
-}
+// The agent runtime calls these from the Next server. Tool executions, hooks and queue
+// deliveries run without a user session, so each call carries the server secret.
 
 async function ownedBy(ctx: QueryCtx | MutationCtx, conversationId: Id<"conversations">, ownerId: string) {
   const conversation = await ctx.db.get(conversationId);

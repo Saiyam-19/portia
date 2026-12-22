@@ -7,6 +7,10 @@ import { wgslTurbopackRule } from "@vgpu/wgsl/next";
 // the original PDFs and their images stay out of the function bundle.
 const agentAssets = ["./data/ports/**/*.md", "./node_modules/just-bash/dist/**/*"];
 
+// The admin site is this same app on its own hostname. It has no landing page.
+const adminHost = process.env.ADMIN_SITE_URL && new URL(process.env.ADMIN_SITE_URL).hostname;
+const onAdminHost = adminHost && [{ type: "host" as const, value: adminHost }];
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ["just-bash"],
   devIndicators: { position: "bottom-right" },
@@ -16,6 +20,12 @@ const nextConfig: NextConfig = {
     "/api/chat": agentAssets,
     "/api/chat/*": agentAssets,
     "/api/libfx": agentAssets,
+  },
+  async redirects() {
+    return onAdminHost ? [{ source: "/", has: onAdminHost, destination: "/dashboard", permanent: false }] : [];
+  },
+  async headers() {
+    return onAdminHost ? [{ source: "/:path*", has: onAdminHost, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }] : [];
   },
   // PostHog goes through our own origin, so ad blockers don't drop events and replays. The asset rules
   // must precede the catch-all. PostHog's API paths end in "/", which Next would otherwise 308-redirect.

@@ -2,11 +2,16 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
-import { isAllowedEmail, portiaEnabled } from "./gate";
+import { hasServerSecret, isAllowedEmail, portiaEnabled } from "./gate";
 import { contentHash } from "./memory";
 
 export function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
+}
+
+/** For functions the Next server calls without a user session: each call carries the server secret instead. */
+export function requireServer(secret: string) {
+  if (!portiaEnabled() || !hasServerSecret(secret)) fail("FORBIDDEN", "Server access denied.");
 }
 
 export async function currentOwner(ctx: QueryCtx | MutationCtx): Promise<string | null> {
@@ -39,6 +44,8 @@ const BUDGETS = {
   create: { minute: ["PORTIA_CREATES_PER_MINUTE", 6, 20], hour: ["PORTIA_CREATES_PER_HOUR", 30, 120] },
   /** Upload batches (up to four files each); separate so uploading never blocks starting a chat. */
   upload: { minute: ["PORTIA_UPLOADS_PER_MINUTE", 10, 30], hour: ["PORTIA_UPLOADS_PER_HOUR", 60, 120] },
+  /** Admin access code attempts, counted per IP address. */
+  access: { minute: ["PORTIA_ACCESS_PER_MINUTE", 5, 20], hour: ["PORTIA_ACCESS_PER_HOUR", 30, 120] },
 } as const;
 
 export async function consumeBudget(ctx: MutationCtx, ownerId: string, kind: keyof typeof BUDGETS) {

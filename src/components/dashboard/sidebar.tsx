@@ -12,7 +12,7 @@ import { useSidebar } from '@/components/ui/sidebar'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/berthwise/ui/button'
 
-export default function Sidebar({ email, name }: { email: string; name: string }) {
+export default function Sidebar({ email, name, isAdmin }: { email: string; name: string; isAdmin: boolean }) {
   const history = usePaginatedQuery(api.conversations.list, {}, { initialNumItems: 30 })
   const search = useRef<HTMLInputElement>(null)
   const pathname = usePathname()
@@ -60,7 +60,7 @@ export default function Sidebar({ email, name }: { email: string; name: string }
       onDelete={chat => { setDeleteError(''); setPendingDelete(chat) }}
       onNew={() => navigate('/dashboard')} onCollapse={() => isMobile ? setOpenMobile(false) : toggleSidebar()}
       searchRef={search}
-      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} onFiles={() => navigate('/dashboard/artifacts')} />}
+      loading={history.status === 'LoadingFirstPage'} account={<AccountMenu name={name} email={email} onFiles={() => navigate('/dashboard/artifacts')} onSettings={isAdmin ? () => navigate('/dashboard/settings') : undefined} />}
       footer={<>
         {history.status === 'CanLoadMore' && <Button variant="ghost" size="sm" onClick={() => history.loadMore(30)}>Load more chats</Button>}
         {history.status === 'LoadingMore' && <p role="status" className="px-2 py-3 text-xs text-ink-3">Loading more…</p>}
