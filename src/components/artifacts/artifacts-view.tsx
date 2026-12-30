@@ -15,6 +15,7 @@ import { ARTIFACT_ACCEPT, fileSize, MAX_TURN_ATTACHMENTS, type ArtifactRef } fro
 import { FileDialog } from './file-dialog'
 import { useArtifactUpload } from './use-artifact-upload'
 import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
+import { cn } from '@/lib/utils'
 
 export type ArtifactItem = ArtifactRef & { status: 'uploading' | 'processing' | 'ready' | 'error' | 'deleting'; hasOriginal: boolean; error: string | null; createdAt: number; updatedAt: number }
 
@@ -93,7 +94,7 @@ export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close:
     onPreview={() => void showPreview(file)} onReplace={() => chooseUpload(file.id)}
     onRename={() => { setError(''); setEditing(file); setName(file.name) }}
     onDelete={() => { setError(''); setDeleting(file) }} onRetry={() => void requestAction(file, 'POST')} />
-  const searchField = <label className="flex h-8 w-full max-w-sm items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline focus-within:ring-1 focus-within:ring-accent">
+  const searchField = <label className={cn('flex h-8 w-full items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline focus-within:ring-1 focus-within:ring-accent', !panel && 'max-w-sm')}>
     <Search className="size-3.5" aria-hidden="true" />
     <input aria-label="Search files" placeholder="Search files" value={search} onChange={event => setSearch(event.target.value)}
       onKeyDown={event => { if (event.key === 'Escape' && search) { event.stopPropagation(); setSearch('') } }}
