@@ -654,6 +654,14 @@ button:hover .animated-underline::after {
   transition: none;
 }
 
+/* Sign-in screens — every change takes the same 100ms, so parts moving together stay in step */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-form * {
+    transition-duration: 100ms !important;
+    transition-timing-function: ease-out !important;
+  }
+}
+
 /* Success check — rotate + blur + bob, then stroke draw */
 .t-success-check {
   display: inline-flex;

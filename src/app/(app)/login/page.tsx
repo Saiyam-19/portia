@@ -1,8 +1,7 @@
 import { Suspense } from "react";
-import AccessCodeForm from "@/components/auth/access-code-form";
 import { AuthShell } from "@/components/auth/auth-shell";
 import LoginForm from "@/components/auth/login-form";
-import { hasAdminPass, onAdminSite } from "@/lib/auth/admin";
+import { hasAdminPass, needsMaster, onAdminSite } from "@/lib/auth/admin";
 import { portiaEnabled, serverConfig } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage() {
   const enabled = portiaEnabled();
   const admin = enabled && await onAdminSite();
-  const locked = admin && !(await hasAdminPass());
+  const gate = !admin ? "open" : !(await hasAdminPass()) ? "code" : await needsMaster() ? "setup" : "open";
   return (
     <AuthShell home={enabled && !admin ? serverConfig().siteUrl : "/"}>
-      {locked ? <AccessCodeForm /> : enabled ? (
+      {enabled ? (
         <Suspense>
-          <LoginForm admin={admin} basicSignup={!admin && process.env.PORTIA_AUTH_MODE === "basic"} />
+          <LoginForm admin={admin} gate={gate} basicSignup={!admin && process.env.PORTIA_AUTH_MODE === "basic"} />
         </Suspense>
       ) : (
         <div className="w-full max-w-sm">

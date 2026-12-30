@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/auth/client', () => ({ authClient: {
   signIn: { email: fixtures.signIn }, signUp: { email: fixtures.signUp },
 } }));
+vi.mock('@/app/(app)/login/actions', () => ({}));
 import LoginForm from '../../src/components/auth/login-form';
 
 type FormProps = { children?: React.ReactNode; onSubmit?: (event: { preventDefault(): void }) => Promise<void> };

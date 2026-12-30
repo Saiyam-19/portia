@@ -2,22 +2,33 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { submitAccessCode, submitMaster } from '@/app/(app)/login/actions'
 import { authClient } from '@/lib/auth/client'
+import { ACCESS_CODE } from '@/lib/access-code'
 import { track } from '@/lib/analytics'
-import { Button } from '@/components/berthwise/ui/button'
 import { cn } from '@/lib/utils'
 import { FIELD } from './field'
+import { KeepFocus, Lede, Message, Morph, Part, SubmitButton } from './motion'
 import { PASSWORD_MISMATCH, PasswordField } from './password-field'
 
 type Mode = 'signin' | 'signup' | 'forgot'
+/** What the admin site asks for before signing in: its access code, then, once ever, the first account. */
+export type Gate = 'code' | 'setup' | 'open'
+/** `confirm` and `reset` follow an email just sent, and ask to look for it. */
+type Screen = Mode | Exclude<Gate, 'open'> | 'confirm' | 'reset'
+type Field = 'code' | 'name' | 'email' | 'password' | 'confirmation'
 
-const COPY = {
-  signin: { title: 'Welcome back', lede: 'Sign in to pick up your port calls where you left them.', submit: 'Sign in' },
-  signup: { title: 'Create your account', lede: 'Estimate port-call costs from published scales of rates.', submit: 'Create account' },
-  forgot: { title: 'Forgot your password?', lede: 'Enter your email and we’ll send you a link to choose a new one.', submit: 'Send the link' },
-} satisfies Record<Mode, { title: string; lede: string; submit: string }>
-const ADMIN_COPY = { ...COPY, signin: { title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.', submit: 'Sign in' } }
+const SCREENS: Record<Screen, { title: string; lede: string; submit: string; fields: Field[] }> = {
+  signin: { title: 'Welcome back', lede: 'Sign in to pick up your port calls where you left them.', submit: 'Sign in', fields: ['email', 'password'] },
+  signup: { title: 'Create your account', lede: 'Estimate port-call costs from published scales of rates.', submit: 'Create account', fields: ['email', 'password', 'confirmation'] },
+  forgot: { title: 'Forgot your password?', lede: 'Enter your email and we’ll send you a link to choose a new one.', submit: 'Send the link', fields: ['email'] },
+  confirm: { title: 'Check your email', lede: 'Open the link we sent you to confirm this address and sign in. It can take a minute, and may land in spam.', submit: 'Send it again', fields: ['email'] },
+  reset: { title: 'Check your email', lede: 'If this address has an account, we sent it a link to choose a new password. It can take a minute, and may land in spam.', submit: 'Send it again', fields: ['email'] },
+  code: { title: 'Enter your access code', lede: 'This area is for Berthwise admins. You can sign in once the code is accepted.', submit: 'Continue', fields: ['code'] },
+  setup: { title: 'Create the master admin', lede: 'The first account on this site can do everything, and adds the other admins.', submit: 'Create master admin', fields: ['name', 'email', 'password', 'confirmation'] },
+}
+const ADMIN_SIGNIN = { ...SCREENS.signin, title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.' }
 
 const NOTICES: Record<string, string> = {
   'password-changed': 'Your password is changed. Sign in with the new one.',
@@ -27,161 +38,192 @@ const NOTICES: Record<string, string> = {
 /** Where the link in the confirmation email leads once it has been checked. */
 const callbackURL = '/auth/callback'
 const textButton = 'text-ink-2 underline decoration-line-strong underline-offset-4 hover:text-ink'
+const labelText = 'block text-xs font-medium text-ink-2'
 
-export default function LoginForm({ basicSignup, admin = false }: { basicSignup: boolean; admin?: boolean }) {
+export default function LoginForm({ basicSignup, admin = false, gate = 'open' }: { basicSignup: boolean; admin?: boolean; gate?: Gate }) {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const [mode, setMode] = useState<Mode>(searchParams.has('forgot') ? 'forgot' : basicSignup && searchParams.get('tab') === 'signup' ? 'signup' : 'signin')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
+  const [values, setValues] = useState<Record<Field, string>>({ code: '', name: '', email: '', password: '', confirmation: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(NOTICES[searchParams.get('notice') ?? ''] ?? null)
-  /** The email just sent; the screen then asks to look for it. */
   const [sent, setSent] = useState<'confirm' | 'reset' | null>(null)
   const [resent, setResent] = useState(false)
 
+  // The button stays busy until the server's next screen is here, so its label changes only once.
+  const [shownGate, setShownGate] = useState(gate)
+  if (gate !== shownGate) {
+    setShownGate(gate)
+    setLoading(false)
+  }
+
+  const screen: Screen = gate !== 'open' ? gate : sent ?? mode
+  const { title, lede, submit: action, fields } = admin && screen === 'signin' ? ADMIN_SIGNIN : SCREENS[screen]
+  const has = (field: Field) => fields.includes(field)
+  const set = (field: Field) => (value: string) => setValues(current => ({ ...current, [field]: value }))
+  const { email, password } = values
+
   const switchMode = (next: Mode) => {
     setMode(next)
-    setConfirmation('')
+    set('confirmation')('')
     setSent(null)
     setResent(false)
     setError(null)
     setNotice(null)
   }
 
+  /** Returns the message to show if it failed. `leaving` means another page or screen is on its way. */
+  const attempt = async (): Promise<{ error?: string; leaving?: boolean }> => {
+    const signIn = () => authClient.signIn.email({ email, password, callbackURL })
+    // A full page load resets cached Better Auth/Convex state from the previous signed-out user.
+    const enter = () => { track('user_signed_in'); window.location.assign('/dashboard'); return { leaving: true } }
+    switch (screen) {
+      case 'code': {
+        const error = await submitAccessCode(values.code)
+        return error ? { error } : { leaving: true }
+      }
+      case 'setup': {
+        const error = await submitMaster({ name: values.name, email, password }) ?? ((await signIn()).error && 'The account is ready. Sign in with it.')
+        if (!error) return enter()
+        // Moves on to signing in if the account exists by now, whoever created it.
+        router.refresh()
+        return { error }
+      }
+      case 'signin': {
+        const { error } = await signIn()
+        if (!error) return enter()
+        if (error.code !== 'EMAIL_NOT_VERIFIED') return { error: error.message ?? 'Sign in failed.' }
+        // The password was right, and a fresh confirmation email is on its way.
+        setSent('confirm')
+        return {}
+      }
+      case 'signup': {
+        if (!basicSignup) return { error: 'Account creation is not enabled for this preview.' }
+        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0], callbackURL })
+        if (error) return { error: error.message ?? 'Account creation failed.' }
+        track('user_signed_up')
+        setSent('confirm')
+        return {}
+      }
+      case 'confirm': {
+        const { error } = await authClient.sendVerificationEmail({ email, callbackURL })
+        if (error) return { error: error.message ?? 'Couldn’t send the email.' }
+        setResent(true)
+        return {}
+      }
+      case 'forgot':
+      case 'reset': {
+        const { error } = await authClient.requestPasswordReset({ email })
+        if (error) return { error: error.message ?? 'Couldn’t send the link.' }
+        if (screen === 'forgot') setSent('reset')
+        else setResent(true)
+        return {}
+      }
+    }
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (mode === 'signup' && password !== confirmation) return setError(PASSWORD_MISMATCH)
+    if (has('confirmation') && password !== values.confirmation) return setError(PASSWORD_MISMATCH)
     setLoading(true)
-    setError(null)
+    const result = await attempt().catch(() => ({ error: 'Couldn’t connect. Please try again.', leaving: false }))
+    setError(result.error ?? null)
     setNotice(null)
-
-    try {
-      if (mode === 'signin') {
-        const { error } = await authClient.signIn.email({ email, password, callbackURL })
-        // The password was right, and a fresh confirmation email is on its way.
-        if (error?.code === 'EMAIL_NOT_VERIFIED') setSent('confirm')
-        else if (error) setError(error.message ?? 'Sign in failed.')
-        // Reset cached Better Auth/Convex state from the previous signed-out user.
-        else { track('user_signed_in'); window.location.assign('/dashboard') }
-      } else if (mode === 'signup') {
-        if (!basicSignup) { setError('Account creation is not enabled for this preview.'); return }
-        const { error } = await authClient.signUp.email({ email, password, name: email.split('@')[0], callbackURL })
-        if (error) setError(error.message ?? 'Account creation failed.')
-        else { track('user_signed_up'); setSent('confirm') }
-      } else {
-        const { error } = await authClient.requestPasswordReset({ email })
-        if (error) setError(error.message ?? 'Couldn’t send the link.')
-        else setSent('reset')
-      }
-    } catch { setError('Couldn’t connect. Please try again.') }
-    finally { setLoading(false) }
+    if (!result.leaving) setLoading(false)
   }
-
-  const resend = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const { error } = sent === 'reset' ? await authClient.requestPasswordReset({ email }) : await authClient.sendVerificationEmail({ email, callbackURL })
-      if (error) setError(error.message ?? 'Couldn’t send the email.')
-      else setResent(true)
-    } catch { setError('Couldn’t connect. Please try again.') }
-    finally { setLoading(false) }
-  }
-
-  const alert = error && <p role="alert" className="rounded-control bg-red-tint px-3 py-2 text-[13px] text-red">{error}</p>
-
-  if (sent) return (
-    <div className="w-full max-w-sm">
-      <h1 className="text-xl font-semibold tracking-tight text-ink">Check your email</h1>
-      <p role="status" className="mt-1.5 text-[13px] leading-5 text-ink-3">
-        {sent === 'confirm'
-          ? <>We sent a link to <strong className="font-medium text-ink">{email}</strong>. Open it to confirm the address and sign in.</>
-          : <>If <strong className="font-medium text-ink">{email}</strong> has an account, we sent it a link to choose a new password.</>}
-        {' '}It can take a minute, and may land in spam.
-      </p>
-      <div className="mt-6 space-y-4">
-        {alert}
-        <Button variant="secondary" size="lg" loading={loading} disabled={resent} onClick={() => void resend()} className="w-full">{resent ? 'Sent again' : 'Send it again'}</Button>
-        <p className="text-xs text-ink-3"><button type="button" onClick={() => switchMode('signin')} className={textButton}>Back to sign in</button></p>
-      </div>
-    </div>
-  )
-
-  const copy = (admin ? ADMIN_COPY : COPY)[mode]
 
   return (
-    <div className="w-full max-w-sm">
-      <h1 className="text-xl font-semibold tracking-tight text-ink">{copy.title}</h1>
-      <p className="mt-1.5 text-[13px] leading-5 text-ink-3">{copy.lede}</p>
+    <div className="auth-form w-full max-w-sm">
+      <Morph as="h1" className="text-xl font-semibold tracking-tight text-ink">{title}</Morph>
+      <Lede>{lede}</Lede>
 
-      {!admin && mode !== 'forgot' && <div role="tablist" aria-label="Account" className="mt-6 grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
-        {(['signin', 'signup'] as const).map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={mode === id}
-            disabled={id === 'signup' && !basicSignup}
-            onClick={() => switchMode(id)}
-            className={cn(
-              'h-7 rounded-[7px] text-[12.5px] font-medium transition-[background-color,color,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50',
-              mode === id ? 'bg-surface text-ink shadow-btn' : 'text-ink-2 hover:text-ink',
-            )}
-          >
-            {id === 'signin' ? 'Sign in' : 'Create account'}
-          </button>
-        ))}
-      </div>}
+      {!admin && <Part open={screen === 'signin' || screen === 'signup'} className="pt-6">
+        <div role="tablist" aria-label="Account" className="relative grid grid-cols-2 gap-0.5 rounded-[9px] bg-hover-2 p-0.5">
+          <span aria-hidden className={cn('absolute inset-y-0.5 left-0.5 w-[calc(50%-3px)] rounded-[7px] bg-surface shadow-btn transition-transform', mode === 'signup' && 'translate-x-[calc(100%+2px)]')} />
+          {(['signin', 'signup'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              disabled={loading || (id === 'signup' && !basicSignup)}
+              onClick={() => switchMode(id)}
+              className={cn(
+                'relative h-7 rounded-[7px] text-[12.5px] font-medium transition-colors disabled:pointer-events-none',
+                id === 'signup' && !basicSignup && 'opacity-50',
+                mode === id ? 'text-ink' : 'text-ink-2 hover:text-ink',
+              )}
+            >
+              {SCREENS[id].submit}
+            </button>
+          ))}
+        </div>
+      </Part>}
 
-      {notice && <p role="status" className="mt-5 rounded-control bg-hover-2 px-3 py-2 text-[13px] text-ink">{notice}</p>}
+      <Message tone="notice" text={notice} />
 
-      <form onSubmit={submit} className="mt-5 space-y-4">
-        <div>
-          <label htmlFor="email" className="block text-xs font-medium text-ink-2">Email</label>
+      <form onSubmit={submit} className="mt-2">
+        <KeepFocus screen={screen} />
+        {admin && <>
+          <Part open={has('code')}>
+            <label htmlFor="code" className={labelText}>Access code</label>
+            <input
+              id="code" type="password" value={values.code} onChange={(e) => set('code')(e.target.value)}
+              required disabled={!has('code')} autoFocus={gate === 'code'} autoComplete="off" maxLength={ACCESS_CODE.max}
+              className={cn(FIELD, 'mt-1.5')}
+            />
+          </Part>
+          <Part open={has('name')}>
+            <label htmlFor="name" className={labelText}>Name</label>
+            <input
+              id="name" value={values.name} onChange={(e) => set('name')(e.target.value)}
+              required disabled={!has('name')} autoComplete="name" maxLength={60}
+              className={cn(FIELD, 'mt-1.5')}
+            />
+          </Part>
+        </>}
+
+        <Part open={has('email')}>
+          <label htmlFor="email" className={labelText}>Email</label>
           <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@company.com"
-            autoComplete="email"
-            required
+            id="email" type="email" value={email} onChange={(e) => set('email')(e.target.value)}
+            required disabled={!has('email')} readOnly={sent !== null} placeholder="you@company.com" autoComplete="email"
             className={cn(FIELD, 'mt-1.5')}
           />
-        </div>
+        </Part>
 
-        {mode !== 'forgot' && <div>
+        <Part open={has('password')}>
           <div className="flex items-center justify-between text-xs">
             <label htmlFor="password" className="font-medium text-ink-2">Password</label>
-            {mode === 'signin' && <button type="button" onClick={() => switchMode('forgot')} className="text-ink-3 hover:text-ink">Forgot password?</button>}
+            <button type="button" inert={screen !== 'signin'} onClick={() => switchMode('forgot')} className={cn('text-ink-3 transition-[color,opacity] hover:text-ink', screen !== 'signin' && 'opacity-0')}>Forgot password?</button>
           </div>
-          <PasswordField value={password} onChange={setPassword} isNew={mode === 'signup'} />
-        </div>}
+          <PasswordField value={password} onChange={set('password')} isNew={has('confirmation')} disabled={!has('password')} />
+        </Part>
 
-        {mode === 'signup' && <div>
-          <label htmlFor="confirm-password" className="block text-xs font-medium text-ink-2">Confirm password</label>
-          <PasswordField id="confirm-password" value={confirmation} onChange={setConfirmation} isNew />
-        </div>}
+        <Part open={has('confirmation')}>
+          <label htmlFor="confirm-password" className={labelText}>Confirm password</label>
+          <PasswordField id="confirm-password" value={values.confirmation} onChange={set('confirmation')} isNew disabled={!has('confirmation')} />
+        </Part>
 
-        {alert}
+        <Message tone="error" text={error} />
 
-        <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
-          {loading ? 'Please wait…' : copy.submit}
-        </Button>
+        <div className="pt-3">
+          <SubmitButton label={resent ? 'Sent again' : action} loading={loading} disabled={resent} variant={sent ? 'secondary' : 'primary'} />
+        </div>
       </form>
 
-      {mode === 'forgot' ? (
-        <p className="mt-4 text-xs text-ink-3"><button type="button" onClick={() => switchMode('signin')} className={textButton}>Back to sign in</button></p>
-      ) : (
-        <p className="mt-8 text-xs text-ink-3">
+      <Part open={screen === 'forgot' || sent !== null}>
+        <p className="text-xs text-ink-3"><button type="button" onClick={() => switchMode('signin')} className={textButton}>Back to sign in</button></p>
+      </Part>
+      <Part open={gate === 'open' && !sent && mode !== 'forgot'} className="pt-8">
+        <p className="text-xs text-ink-3">
           By continuing, you agree to our{' '}
           <Link href="/terms" className={textButton}>Terms</Link>
           {' '}and{' '}
           <Link href="/privacy" className={textButton}>Privacy Policy</Link>.
         </p>
-      )}
+      </Part>
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { FIELD } from './field'
 
 export const PASSWORD_MISMATCH = 'The passwords don’t match.'
 
-export function PasswordField({ id = 'password', value, onChange, isNew }: { id?: string; value: string; onChange: (value: string) => void; isNew: boolean }) {
+export function PasswordField({ id = 'password', value, onChange, isNew, disabled }: { id?: string; value: string; onChange: (value: string) => void; isNew: boolean; disabled?: boolean }) {
   const [shown, setShown] = useState(false)
   return (
     <div className="relative mt-1.5">
@@ -19,6 +19,7 @@ export function PasswordField({ id = 'password', value, onChange, isNew }: { id?
         onChange={(e) => onChange(e.target.value)}
         placeholder="••••••••"
         required
+        disabled={disabled}
         minLength={8}
         maxLength={128}
         autoComplete={isNew ? 'new-password' : 'current-password'}

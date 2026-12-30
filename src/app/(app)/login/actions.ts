@@ -1,16 +1,30 @@
 'use server'
 
 import { ConvexError } from 'convex/values'
-import { enterAccessCode, onAdminSite } from '@/lib/auth/admin'
+import { createMaster, enterAccessCode, hasAdminPass, onAdminSite } from '@/lib/auth/admin'
 
-/** Returns the message to show, or null once the code is accepted (the page then re-renders with the sign-in form). */
-export async function submitAccessCode(_previous: string | null, form: FormData): Promise<string | null> {
+/** Returns the message to show, or null once the code is accepted (the page then re-renders with the next screen). */
+export async function submitAccessCode(code: string): Promise<string | null> {
   if (!(await onAdminSite())) return 'Not available here.'
   try {
-    return await enterAccessCode(String(form.get('code') ?? '')) ? null : 'That code isn’t right. Check it and try again.'
+    return await enterAccessCode(code) ? null : 'That code isn’t right. Check it and try again.'
   } catch (error) {
     if (error instanceof ConvexError && error.data.code === 'THROTTLED') return 'Too many attempts. Wait a while, then try again.'
     console.error('[admin] access code check failed', error)
     return 'Couldn’t check the code. Please try again.'
+  }
+}
+
+/** Creates the admin site's first account. Returns the message to show, or null once it exists. */
+export async function submitMaster(account: { name: string; email: string; password: string }): Promise<string | null> {
+  if (!(await onAdminSite())) return 'Not available here.'
+  try {
+    if (!(await hasAdminPass())) return 'The access code has changed or expired. Reload the page to enter it again.'
+    await createMaster(account)
+    return null
+  } catch (error) {
+    if (error instanceof ConvexError) return error.data.message
+    console.error('[admin] creating the master admin failed', error)
+    return 'Couldn’t create the account. Please try again.'
   }
 }
