@@ -3,21 +3,12 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
-import { createVerifiedAccount } from "./lib/accounts";
+import { createAdminAccount } from "./lib/accounts";
 import { insertCode } from "./lib/accessCodes";
 import { endSessions, permissionsOf, requirePermission, type Admin } from "./lib/admin";
-import { fail } from "./lib/chat";
-import { isAllowedEmail } from "./lib/gate";
+import { fail, label } from "./lib/chat";
 import { vPermission } from "./validators";
 import type { Permission } from "../src/lib/permissions";
-
-const MAX_NAME = 60;
-
-function label(value: string, what: string) {
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > MAX_NAME) fail("INVALID_INPUT", `${what} must be 1 to ${MAX_NAME} characters.`);
-  return trimmed;
-}
 
 /** Nobody can hand out, change or take away a permission they don't hold themselves. */
 function requireHeld(me: Admin, permissions: readonly Permission[]) {
@@ -200,19 +191,9 @@ export const addAdmin = action({
   returns: v.object({ password: v.string() }),
   handler: async (ctx, args): Promise<{ password: string }> => {
     await ctx.runQuery(internal.access.checkRole, { roleId: args.roleId });
-    const name = label(args.name, "The name");
-    const email = args.email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) fail("INVALID_INPUT", "Enter a valid email address.");
-    if (!isAllowedEmail(email)) fail("INVALID_INPUT", "This address isn’t on the deployment’s allowed list (PORTIA_ALLOWED_EMAILS).");
     const password = newPassword();
-    const user = await createVerifiedAccount(ctx, { name, email, password });
-    if (!user) fail("CONFLICT", "That address already has a Berthwise account. Use a different one for admin access.");
-    try {
-      await ctx.runMutation(internal.access.insertAdmin, { userId: user.id, email, roleId: args.roleId });
-    } catch (error) {
-      await (await createAuth(ctx).$context).internalAdapter.deleteUser(user.id);
-      throw error;
-    }
+    await createAdminAccount(ctx, { name: args.name, email: args.email, password },
+      account => ctx.runMutation(internal.access.insertAdmin, { ...account, roleId: args.roleId }));
     return { password };
   },
 });
