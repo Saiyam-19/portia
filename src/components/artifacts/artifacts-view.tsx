@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, usePaginatedQuery } from 'convex/react'
 import Link from 'next/link'
 import { FileTree, TreeFile, type DraftFiles, type FileActions } from './file-tree'
-import { Download, FileText, Maximize2, PanelRight, X, Loader2, Pencil, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
+import { Download, FileText, Info, Maximize2, PanelRight, X, Loader2, Pencil, RefreshCw, Search, Trash2, Upload } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import WorkspaceHeader from '@/components/dashboard/workspace-header'
@@ -94,7 +94,7 @@ export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close:
     onPreview={() => void showPreview(file)} onReplace={() => chooseUpload(file.id)}
     onRename={() => { setError(''); setEditing(file); setName(file.name) }}
     onDelete={() => { setError(''); setDeleting(file) }} onRetry={() => void requestAction(file, 'POST')} />
-  const searchField = <label className={cn('flex h-8 w-full items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline focus-within:ring-1 focus-within:ring-accent', !panel && 'max-w-sm')}>
+  const searchField = <label className={cn('flex h-8 w-full items-center gap-2 rounded-control bg-field px-2.5 text-ink-3 shadow-hairline focus-within:ring-1 focus-within:ring-accent', !panel && 'order-last sm:order-none sm:w-72')}>
     <Search className="size-3.5" aria-hidden="true" />
     <input aria-label="Search files" placeholder="Search files" value={search} onChange={event => setSearch(event.target.value)}
       onKeyDown={event => { if (event.key === 'Escape' && search) { event.stopPropagation(); setSearch('') } }}
@@ -137,17 +137,20 @@ export default function ArtifactsView({ panel }: { panel?: DraftFiles & { close:
         {(error || (!uploadOpen && upload.error)) && <p role="alert" className="mx-3 mt-3 text-[13px] artifact-error">{error || upload.error}</p>}
     <ScrollArea className="flex-1" viewportClassName={panel ? 'px-2 pb-5' : 'px-5 py-5 sm:px-8'}>
       <div className="mx-auto w-full max-w-5xl">
-        {!panel && <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h1 className="text-lg font-semibold tracking-tight text-ink">Your files</h1><p className="mt-1 max-w-xl text-[13px] leading-5 text-ink-3">Upload documents once. Berthwise can read them in any of your chats, and attaching one to a message points it there.</p></div>
-            <Button variant="primary" size="sm" disabled={!canUpload} onClick={openUpload} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
+        {!panel && <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto flex items-center gap-1">
+            <h1 className="text-lg font-semibold tracking-tight text-ink">Your files</h1>
+            <Tooltip side="bottom" align="start" label={<span id="files-about" className="block w-56 py-0.5 leading-[18px] whitespace-normal">Upload documents once. Berthwise can read them in any of your chats, and attaching one to a message points it there.</span>}>
+              <Button variant="ghost" size="icon-xs" aria-label="About your files" aria-describedby="files-about" className="text-ink-3"><Info /></Button>
+            </Tooltip>
           </div>
-          <div className="mt-6">{searchField}</div>
-        </>}
+          {searchField}
+          <Button variant="primary" disabled={!canUpload} onClick={openUpload} leading={<Upload />}>{upload.busy ? 'Uploading…' : 'Upload files'}</Button>
+        </div>}
         {files.status === 'LoadingFirstPage' ? <p role="status" className="py-12 text-center text-[13px] text-ink-3">Loading files…</p>
           : !files.results.length ? empty
           : panel ? <FileTree files={files.results} renderFile={row} />
-          : <div className="mt-3 divide-y divide-line border-y border-line">{files.results.map(row)}</div>}
+          : <div className="mt-4 divide-y divide-line border-y border-line">{files.results.map(row)}</div>}
         {files.status === 'CanLoadMore' && <Button variant="ghost" size="sm" className="mt-3" onClick={() => files.loadMore(30)}>Load more files</Button>}
         {files.status === 'LoadingMore' && <p role="status" className="mt-3 text-[13px] text-ink-3">Loading more files…</p>}
       </div>
