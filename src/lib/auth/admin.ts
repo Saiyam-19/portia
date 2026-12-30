@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchMutation, fetchQuery } from "convex/nextjs";
+import { fetchAction, fetchMutation, fetchQuery } from "convex/nextjs";
 import { cookies, headers } from "next/headers";
 import { api } from "../../../convex/_generated/api";
 import { serverConfig } from "../config";
@@ -30,4 +30,15 @@ export async function enterAccessCode(code: string): Promise<boolean> {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: PASS_SECONDS,
   });
   return true;
+}
+
+/** Whether the admin site still waits for its first account, the master admin's. */
+export async function needsMaster(): Promise<boolean> {
+  const { convexUrl: url, serverSecret: secret } = serverConfig();
+  return await fetchQuery(api.admin.needsMaster, { secret }, { url });
+}
+
+export async function createMaster(account: { name: string; email: string; password: string }): Promise<void> {
+  const { convexUrl: url, serverSecret: secret } = serverConfig();
+  await fetchAction(api.admin.createMaster, { secret, ...account }, { url });
 }

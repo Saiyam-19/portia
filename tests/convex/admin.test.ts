@@ -39,7 +39,7 @@ it("opens the admin sign-in for any current code, stops when it is revoked, and 
   const master = await signedIn("master@example.com");
   const other = await signedIn("other@example.com");
   await t.mutation(internal.admin.saveMaster, { userId: master.userId, email: "master@example.com" });
-  await t.mutation(internal.admin.saveDefaultCode, { code: "default-code" });
+  await t.mutation(api.admin.seed, { secret, accessCode: "default-code" });
 
   const pass = (await unlock("default-code"))!;
   expect(await t.query(api.admin.passValid, { secret, pass })).toBe(true);
@@ -51,12 +51,25 @@ it("opens the admin sign-in for any current code, stops when it is revoked, and 
   await master.client.mutation(api.access.revokeCode, { codeId: first.id });
   expect(await t.query(api.admin.passValid, { secret, pass })).toBe(false);
   // Seeding again must not bring the default back.
-  expect(await t.mutation(internal.admin.saveDefaultCode, { code: "default-code" })).toBe(false);
+  expect(await t.mutation(api.admin.seed, { secret, accessCode: "default-code" })).toBe(false);
   expect(await unlock("default-code")).toBeNull();
 
   for (let guess = 0; guess < 5; guess++) await unlock("wrong", "2.2.2.2");
   await expect(unlock("second-code", "2.2.2.2")).rejects.toThrow(/limit reached/);
   expect(await unlock("second-code", "3.3.3.3")).not.toBeNull();
+});
+
+it("makes only the first person to set up the admin site its master", async () => {
+  const t = setup();
+  const create = (email: string) => t.action(api.admin.createMaster, { secret, name: "Ann", email, password: "long enough" });
+  await signIn(t, "customer@example.com");
+  await expect(t.action(api.admin.createMaster, { secret: "wrong", name: "Ann", email: "a@example.com", password: "long enough" })).rejects.toThrow(/denied/);
+  await expect(create("customer@example.com")).rejects.toThrow(/already has a Berthwise account/);
+  expect(await t.query(api.admin.needsMaster, { secret })).toBe(true);
+  const results = await Promise.allSettled([create("first@example.com"), create("second@example.com")]);
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  expect(await t.run(ctx => ctx.db.query("admins").collect())).toMatchObject([{ role: "master" }]);
+  expect(await t.query(api.admin.needsMaster, { secret })).toBe(false);
 });
 
 it("keeps admins within the permissions they hold, and signs out one whose access is removed", async () => {

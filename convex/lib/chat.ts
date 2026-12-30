@@ -9,6 +9,14 @@ export function fail(code: string, message: string): never {
   throw new ConvexError({ code, message });
 }
 
+const MAX_NAME = 60;
+
+export function label(value: string, what: string) {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_NAME) fail("INVALID_INPUT", `${what} must be 1 to ${MAX_NAME} characters.`);
+  return trimmed;
+}
+
 /** For functions the Next server calls without a user session: each call carries the server secret instead. */
 export function requireServer(secret: string) {
   if (!portiaEnabled() || !hasServerSecret(secret)) fail("FORBIDDEN", "Server access denied.");
