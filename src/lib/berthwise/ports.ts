@@ -15,4 +15,11 @@ export const PORTS = [
   { slug: 'redi', name: 'Redi' },
   { slug: 'ranpar-finolex', name: 'Ranpar (Finolex)' },
   { slug: 'ictpl', name: 'ICTPL' },
+  { slug: 'dighi', name: 'Dighi' },
+  { slug: 'kandla', name: 'Kandla (Deendayal)' },
+  { slug: 'mundra', name: 'Mundra' },
+  { slug: 'new-mangalore', name: 'New Mangalore' },
+  { slug: 'visakhapatnam', name: 'Visakhapatnam' },
+  { slug: 'paradip', name: 'Paradip' },
+  { slug: 'haldia-kolkata', name: 'Haldia and Kolkata' },
 ]

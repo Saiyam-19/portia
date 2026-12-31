@@ -6,6 +6,9 @@ Resolve the location to the most specific dock, pier, berth or terminal that aff
 
 - [Mumbai](../../data/ports/mumbai/mumbai-sor-2026-05.md#L268) distinguishes docks, stream and Jawahar Dweep or Pir Pau for cargo pilotage. [Berth hire](../../data/ports/mumbai/mumbai-sor-2026-05.md#L740) separates Indira Dock and its group from Prince’s and Victoria Docks. Check [pier dues](../../data/ports/mumbai/mumbai-sor-2026-05.md#L867) for Jawahar Dweep and Pir Pau and [wharfage](../../data/ports/mumbai/mumbai-sor-2026-05.md#L1175) for the individual pier.
 - [Jaigarh](../../data/ports/jaigarh/jaigarh-tariff-2026-05.md#L12) distinguishes mechanized bulk, non-mechanized bulk, LPG/chemical and container berths. At JNPA check the specific terminal’s schedule alongside the port-wide rules.
+- [Kandla](../../data/ports/kandla/kandla-sor-2026-05.md#L178) has separate rates for Kandla and Vadinar, and a chapter for the Tuna barge jetty. Its berth hire differs between general cargo and liquid cargo berths.
+- [Haldia–Kolkata](../../data/ports/haldia-kolkata/haldia-kolkata-sor.md#L15) has different coastal rates for the Haldia and Kolkata docks. Foreign-going rates are the same at both.
+- Mundra, New Mangalore and Paradip charge the same at every ordinary berth. Their single point moorings, and at Mundra the LNG and VLCC jetties, are priced separately.
 
 ## Lighthouse dues
 
