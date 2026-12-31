@@ -18,6 +18,20 @@ const EMAILS = {
     button: "Confirm email",
     note: "If you didn’t ask for a Berthwise account, ignore this email and don’t open the link.",
   },
+  signup: {
+    subject: "Finish creating your Berthwise account",
+    title: "Confirm your email",
+    body: "Open the link to confirm this address, then choose your name and password. It works for 24 hours.",
+    button: "Create my account",
+    note: "If you didn’t ask for a Berthwise account, ignore this email. No account is created unless you open the link and finish.",
+  },
+  invite: {
+    subject: "You’re invited to be a Berthwise admin",
+    title: "Set up your admin account",
+    body: "A Berthwise admin gave this address access. Open the link to choose your name and password. It works for 24 hours. To sign in you’ll also need an access code, so ask them for one.",
+    button: "Set up my account",
+    note: "If you weren’t expecting this, ignore this email.",
+  },
   reset: {
     subject: "Reset your Berthwise password",
     title: "Choose a new password",
@@ -59,7 +73,7 @@ function render(kind: Kind, url: string) {
 
 /** Queues an account email. Past the address's limit it is dropped, and the caller is never told. */
 export const send = internalMutation({
-  args: { to: v.string(), kind: v.union(v.literal("verify"), v.literal("reset"), v.literal("exists")), url: v.string() },
+  args: { to: v.string(), kind: v.union(v.literal("verify"), v.literal("signup"), v.literal("invite"), v.literal("reset"), v.literal("exists")), url: v.string() },
   returns: v.null(),
   handler: async (ctx, { to, kind, url }) => {
     try {

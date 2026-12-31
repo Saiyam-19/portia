@@ -1,7 +1,7 @@
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex } from "@convex-dev/better-auth/plugins";
 import { requireRunMutationCtx } from "@convex-dev/better-auth/utils";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import type { BetterAuthOptions } from "better-auth/minimal";
 import { v } from "convex/values";
@@ -9,7 +9,8 @@ import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import authConfig from "./auth.config";
-import { ADMIN_HEADER, PROVISION_HEADER, basicAuthEnabled, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
+import { ADMIN_HEADER, PROVISION_HEADER, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
+import { adminByEmail, hasAccount, signUpUrl } from "./lib/accounts";
 import { permissionsOf } from "./lib/admin";
 import { consumeBudget, requireServer } from "./lib/chat";
 import { vPermission } from "./validators";
@@ -37,10 +38,12 @@ function assertAuthRequestAllowed(path: string, email: unknown): void {
   }
 }
 
+const adminStatus = (ctx: GenericCtx<DataModel>, email: string): Promise<"none" | "active" | "invited" | "removed"> =>
+  ctx.runQuery(internal.admin.adminStatus, { email: email.trim().toLowerCase() });
+
 /** Admin accounts belong to the admin address and all others to the app's, so one is never mailed from the other. */
 async function belongsHere(ctx: GenericCtx<DataModel>, email: string, atAdmin: boolean): Promise<boolean> {
-  const status: "none" | "active" | "removed" = await ctx.runQuery(internal.admin.adminStatus, { email: email.toLowerCase() });
-  return status === (atAdmin ? "active" : "none");
+  return await adminStatus(ctx, email) === (atAdmin ? "active" : "none");
 }
 
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
@@ -71,11 +74,6 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
           input: { model: "user", where: [{ field: "_id", value: user.id }], update: { emailVerified: true } },
         });
       },
-      // Sign-up answers the same for a taken address, so its owner is told by email.
-      onExistingUserSignUp: async ({ user }) => {
-        if (!await belongsHere(ctx, user.email, false)) return;
-        await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: user.email, kind: "exists", url: `${appUrl}/login` });
-      },
     },
     emailVerification: {
       sendOnSignIn: true,
@@ -92,8 +90,9 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
     hooks: {
       before: createAuthMiddleware(async (hookCtx) => {
         assertAuthRequestAllowed(hookCtx.path, hookCtx.body?.email);
+        // Accounts are created in convex/signup.ts, from a link that proves the address.
         if (
-          hookCtx.path === "/sign-up/email" && !basicAuthEnabled() &&
+          hookCtx.path === "/sign-up/email" &&
           !hasServerSecret(hookCtx.headers?.get(PROVISION_HEADER) ?? null)
         ) {
           throw new APIError("FORBIDDEN", {
@@ -103,11 +102,14 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
         // An admin account signs in at the admin address, behind the access code, and no other account
         // does. Checked here because this endpoint is also reachable directly on the Convex site URL.
         const atAdmin = hasServerSecret(hookCtx.headers?.get(ADMIN_HEADER));
-        if (hookCtx.path === "/sign-up/email" && atAdmin) {
-          throw new APIError("FORBIDDEN", { message: "Accounts can’t be created here." });
+        const signingIn = hookCtx.path === "/sign-in/email";
+        const email = String(hookCtx.body?.email).trim().toLowerCase();
+        // An invited admin has no password yet, to sign in with or to reset, so they get their link again.
+        if (atAdmin && (signingIn || hookCtx.path === "/request-password-reset") && await adminStatus(ctx, email) === "invited") {
+          await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: email, kind: "invite", url: await signUpUrl({ email, admin: true }) });
+          throw new APIError("FORBIDDEN", { code: "ACCOUNT_NOT_SET_UP", message: "This account isn’t set up yet. We’ve emailed you a link to finish." });
         }
-        if (hookCtx.path === "/sign-in/email") {
-          const email = String(hookCtx.body?.email).trim().toLowerCase();
+        if (signingIn) {
           if (!await belongsHere(ctx, email, atAdmin)) {
             throw new APIError("UNAUTHORIZED", { code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
           }
@@ -117,10 +119,6 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
             await internalAdapter.updateUserByEmail(email, { emailVerified: true });
           }
         }
-      }),
-      // The made-up account returned for a taken address differs from a real one in its details.
-      after: createAuthMiddleware(async (hookCtx) => {
-        if (hookCtx.path === "/sign-up/email" && !isAPIError(hookCtx.context.returned)) return hookCtx.json({ status: true });
       }),
     },
     plugins: [
@@ -163,14 +161,14 @@ export const checkEmail = mutation({
     const email = args.email.trim().toLowerCase();
     if (!isAllowedEmail(email)) return "This email isn’t allowed here.";
     if (use === "admin") {
-      // Adding an admin creates the account and this entry together, so the entry answers for both.
-      const admin = await ctx.db.query("admins").withIndex("by_email", q => q.eq("email", email)).unique();
+      // An invited admin counts before they have an account.
+      const admin = await adminByEmail(ctx, email);
       if (!admin) return "No admin account uses this email.";
       return admin.role ? null : "This email’s admin access was removed.";
     }
-    // Admin accounts count here too. Told apart, they would give away who the admins are.
-    const user: unknown = await ctx.runQuery(components.betterAuth.adapter.findOne, { model: "user", where: [{ field: "email", value: email }] });
-    if (use === "new") return user ? "This email already has an account. Sign in instead." : null;
-    return user ? null : "No account uses this email.";
+    // Admins, invited ones too, count here. Told apart, they would give away who the admins are.
+    const taken = await hasAccount(ctx, email) || await adminByEmail(ctx, email) !== null;
+    if (use === "new") return taken ? "This email already has an account. Sign in instead." : null;
+    return taken ? null : "No account uses this email.";
   },
 });

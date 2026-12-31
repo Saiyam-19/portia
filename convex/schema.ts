@@ -66,7 +66,8 @@ export default defineSchema({
 
   /** Accounts that sign in at the admin address, and only there. */
   admins: defineTable({
-    userId: v.string(),
+    /** Unset while invited: the account comes once they open the link and choose a password. */
+    userId: v.optional(v.string()),
     email: v.string(),
     /** Null once access is removed: the account can't sign in, but its chats are kept. */
     role: v.union(v.literal("master"), v.id("adminRoles"), v.null()),

@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { Checkbox, DropdownMenu } from 'radix-ui'
-import { Check, Dices, Ellipsis, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Dices, Ellipsis, KeyRound, Mail, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../../../convex/_generated/api'
 import type { Id } from '../../../../convex/_generated/dataModel'
 import { FIELD } from '@/components/auth/field'
@@ -22,6 +22,8 @@ type Code = Overview['codes'][number]
 
 type Open =
   | { kind: 'add-admin' }
+  | { kind: 'invited'; email: string }
+  | { kind: 'resend'; admin: Admin }
   | { kind: 'password'; email: string; password: string }
   | { kind: 'reset'; admin: Admin }
   | { kind: 'role'; role?: Role }
@@ -50,7 +52,7 @@ export default function AccessSettings() {
   return <SettingsPage>
     <SettingsSection title="Admins" action={assignable.length ? addAdmin : <Tooltip label="Create a role first" side="bottom" align="end">{addAdmin}</Tooltip>}>
       {error && <div className="mb-2.5"><FormError>{error}</FormError></div>}
-      <SettingsGroup>{data.admins.map(admin => <SettingsRow key={admin.id} title={<>{admin.name || admin.email}{admin.id === data.me && <span className="font-normal text-ink-3"> (you)</span>}</>} description={admin.email}>
+      <SettingsGroup>{data.admins.map(admin => <SettingsRow key={admin.id} title={<>{admin.name || admin.email}{admin.id === data.me && <span className="font-normal text-ink-3"> (you)</span>}</>} description={admin.invited ? 'Invited, no account yet' : admin.email}>
         {admin.manageable ? <>
           <Select value={admin.role ?? 'none'} onValueChange={value => void changeRole(admin, value)}>
             <SelectTrigger size="sm" aria-label={`Role for ${admin.email}`} className="min-w-32 text-[12.5px]"><SelectValue /></SelectTrigger>
@@ -59,7 +61,9 @@ export default function AccessSettings() {
               <SelectItem className={selectOption} value="none">No access</SelectItem>
             </SelectContent>
           </Select>
-          <RowMenu label={`Actions for ${admin.email}`} items={[{ label: 'Reset password', icon: <KeyRound />, onSelect: () => setDialog({ kind: 'reset', admin }) }]} />
+          <RowMenu label={`Actions for ${admin.email}`} items={[admin.invited
+            ? { label: 'Send the link again', icon: <Mail />, onSelect: () => setDialog({ kind: 'resend', admin }) }
+            : { label: 'Reset password', icon: <KeyRound />, onSelect: () => setDialog({ kind: 'reset', admin }) }]} />
         </> : <span className="text-[12.5px] text-ink-3">{roleLabel(admin)}</span>}
       </SettingsRow>)}</SettingsGroup>
     </SettingsSection>
@@ -108,16 +112,23 @@ function Dialogs({ dialog, setDialog, data, assignable }: { dialog: Open | null;
   const removeRole = useMutation(api.access.removeRole)
   const revokeCode = useMutation(api.access.revokeCode)
   const resetPassword = useAction(api.access.resetPassword)
+  const resendInvite = useMutation(api.access.resendInvite)
   const shown = dialog ?? last
   if (!shown) return null
   const close = () => setDialog(null)
   const modal = { open: dialog !== null, onOpenChange: (open: boolean) => { if (!open) close() } }
 
   switch (shown.kind) {
-    case 'add-admin': return <Modal {...modal} title="Add admin" description="Creates a new account that only works on the admin site.">
-      <AdminForm roles={assignable} onCancel={close} onDone={(email, password) => setDialog({ kind: 'password', email, password })} />
+    case 'add-admin': return <Modal {...modal} title="Add admin" description="We’ll email them a link to confirm the address and create their account. It only works on the admin site.">
+      <AdminForm roles={assignable} onCancel={close} onDone={email => setDialog({ kind: 'invited', email })} />
     </Modal>
-    case 'password': return <Modal {...modal} title="Pass on this password" description={`Send it to ${shown.email} along with an access code. It can’t be shown again, though you can reset it later.`}>
+    case 'invited': return <Modal {...modal} title="Link sent" description={`${shown.email} has 24 hours to open it and choose a name and password. They’ll also need an access code to sign in, so send them one.`}>
+      <div className="mt-5 flex justify-end"><Button variant="primary" size="sm" onClick={close}>Done</Button></div>
+    </Modal>
+    case 'resend': return <Modal {...modal} title="Send the link again?" description={`${shown.admin.email} gets a new link, which works for 24 hours.`}>
+      <Confirm label="Send link" onCancel={close} run={async () => { await resendInvite({ adminId: shown.admin.id }); close() }} />
+    </Modal>
+    case 'password': return <Modal {...modal} title="Pass on this password" description={`Send it to ${shown.email}. It can’t be shown again, though you can reset it later.`}>
       <div className="mt-4 flex items-center gap-1 rounded-control bg-field py-1 ps-3 pe-1 shadow-hairline"><code className="min-w-0 flex-1 font-mono text-[13px] break-all select-all">{shown.password}</code><CopyButton text={shown.password} label="Copy password" /></div>
       <div className="mt-5 flex justify-end"><Button variant="primary" size="sm" onClick={close}>Done</Button></div>
     </Modal>
@@ -158,17 +169,15 @@ function Confirm({ label, destructive, disabled, onCancel, run }: { label: strin
 
 const LABEL = 'mb-1.5 block text-xs font-medium text-ink-2'
 
-function AdminForm({ roles, onCancel, onDone }: { roles: Role[]; onCancel: () => void; onDone: (email: string, password: string) => void }) {
-  const addAdmin = useAction(api.access.addAdmin)
-  const [name, setName] = useState('')
+function AdminForm({ roles, onCancel, onDone }: { roles: Role[]; onCancel: () => void; onDone: (email: string) => void }) {
+  const inviteAdmin = useMutation(api.access.inviteAdmin)
   const [email, setEmail] = useState('')
   const [role, setRole] = useState(roles[0]?.id)
   const { busy, error, submit } = useSubmit(async () => {
-    const { password } = await addAdmin({ name, email, roleId: role })
-    onDone(email.trim(), password)
+    await inviteAdmin({ email, roleId: role })
+    onDone(email.trim())
   })
   return <form onSubmit={submit} className="mt-4 space-y-4">
-    <div><label htmlFor="admin-name" className={LABEL}>Name</label><input id="admin-name" value={name} onChange={event => setName(event.target.value)} required maxLength={60} autoComplete="off" className={FIELD} /></div>
     <div><label htmlFor="admin-email" className={LABEL}>Email</label><input id="admin-email" type="email" value={email} onChange={event => setEmail(event.target.value)} required autoComplete="off" className={FIELD} /></div>
     <div><label htmlFor="admin-role" className={LABEL}>Role</label>
       <Select value={role} onValueChange={value => setRole(value as Id<'adminRoles'>)}>
@@ -177,7 +186,7 @@ function AdminForm({ roles, onCancel, onDone }: { roles: Role[]; onCancel: () =>
       </Select>
     </div>
     <FormError>{error}</FormError>
-    <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button><Button type="submit" variant="primary" size="sm" loading={busy}>Add admin</Button></div>
+    <div className="flex justify-end gap-2"><Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button><Button type="submit" variant="primary" size="sm" loading={busy}>Send link</Button></div>
   </form>
 }
 

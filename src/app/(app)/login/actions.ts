@@ -1,7 +1,8 @@
 'use server'
 
 import { ConvexError } from 'convex/values'
-import { checkAddress, createMaster, enterAccessCode, hasAdminPass, onAdminSite } from '@/lib/auth/admin'
+import { checkAddress, enterAccessCode, hasAdminPass, onAdminSite } from '@/lib/auth/admin'
+import { sendSignUpLink } from '@/lib/auth/signup'
 
 /** Returns the message to show, or null once the code is accepted (the page then re-renders with the next screen). */
 export async function submitAccessCode(code: string): Promise<string | null> {
@@ -30,16 +31,16 @@ export async function checkEmail(email: string, use: 'existing' | 'new'): Promis
   }
 }
 
-/** Creates the admin site's first account. Returns the message to show, or null once it exists. */
-export async function submitMaster(account: { name: string; email: string; password: string }): Promise<string | null> {
-  if (!(await onAdminSite())) return 'Not available here.'
+/** Emails the link an account is created from. Returns the message to show, or null once it is on its way. */
+export async function requestSignUpLink(email: string): Promise<string | null> {
   try {
-    if (!(await hasAdminPass())) return 'The access code has changed or expired. Reload the page to enter it again.'
-    await createMaster(account)
+    const admin = await onAdminSite()
+    if (admin && !(await hasAdminPass())) return 'The access code has changed or expired. Reload the page to enter it again.'
+    await sendSignUpLink(email, admin)
     return null
   } catch (error) {
-    if (error instanceof ConvexError) return error.data.message
-    console.error('[admin] creating the master admin failed', error)
-    return 'Couldn’t create the account. Please try again.'
+    if (error instanceof ConvexError) return error.data.code === 'THROTTLED' ? 'Too many attempts. Wait a while, then try again.' : error.data.message
+    console.error('[auth] sending a sign-up link failed', error)
+    return 'Couldn’t send the link. Please try again.'
   }
 }

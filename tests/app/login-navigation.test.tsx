@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const fixtures = vi.hoisted(() => ({
-  tab: 'signin', signIn: vi.fn(), signUp: vi.fn(), assign: vi.fn(), push: vi.fn(), refresh: vi.fn(),
+  tab: 'signin', signIn: vi.fn(), requestSignUpLink: vi.fn(), assign: vi.fn(), push: vi.fn(), refresh: vi.fn(),
 }));
 vi.mock('react', async importOriginal => ({
   ...await importOriginal<typeof import('react')>(),
@@ -14,9 +14,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams({ tab: fixtures.tab }),
 }));
 vi.mock('@/lib/auth/client', () => ({ authClient: {
-  signIn: { email: fixtures.signIn }, signUp: { email: fixtures.signUp },
+  signIn: { email: fixtures.signIn },
 } }));
-vi.mock('@/app/(app)/login/actions', () => ({}));
+vi.mock('@/app/(app)/login/actions', () => ({ requestSignUpLink: fixtures.requestSignUpLink }));
 import LoginForm from '../../src/components/auth/login-form';
 
 type FormProps = { children?: React.ReactNode; onSubmit?: (event: { preventDefault(): void }) => Promise<void> };
@@ -29,7 +29,7 @@ function form(node: React.ReactNode): React.ReactElement<FormProps> | undefined 
 }
 beforeEach(() => {
   vi.clearAllMocks(); fixtures.tab = 'signin';
-  fixtures.signIn.mockResolvedValue({ error: null }); fixtures.signUp.mockResolvedValue({ error: null });
+  fixtures.signIn.mockResolvedValue({ error: null }); fixtures.requestSignUpLink.mockResolvedValue(null);
   vi.stubGlobal('React', React); vi.stubGlobal('window', { location: { assign: fixtures.assign } });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -40,10 +40,10 @@ it('starts a fresh authenticated document after signing in', async () => {
   expect(fixtures.push).not.toHaveBeenCalled();
   expect(fixtures.refresh).not.toHaveBeenCalled();
 });
-it('waits for the emailed link after signing up', async () => {
+it('emails a link instead of creating the account', async () => {
   fixtures.tab = 'signup';
   await form(LoginForm({ basicSignup: true }))!.props.onSubmit!({ preventDefault() {} });
-  expect(fixtures.signUp).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: '/auth/callback' }));
+  expect(fixtures.requestSignUpLink).toHaveBeenCalledOnce();
   expect(fixtures.assign).not.toHaveBeenCalled();
 });
 it('stays on the form after rejected credentials', async () => {

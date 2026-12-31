@@ -16,6 +16,7 @@ beforeEach(() => {
   vi.stubEnv("CONVEX_SITE_URL", "https://brilliant-whale-380.convex.site");
   vi.stubEnv("PORTIA_AUTH_MODE", "basic");
   vi.stubEnv("PORTIA_SERVER_SECRET", secret);
+  vi.stubEnv("BETTER_AUTH_SECRET", secret);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -38,7 +39,7 @@ it("opens the admin sign-in for any current code, stops when it is revoked, and 
   const unlock = (code: string, ip = "1.1.1.1") => t.mutation(api.admin.unlock, { secret, code, ip });
   const master = await signedIn("master@example.com");
   const other = await signedIn("other@example.com");
-  await t.mutation(internal.admin.saveMaster, { userId: master.userId, email: "master@example.com" });
+  await t.mutation(internal.signup.claimAdmin, { userId: master.userId, email: "master@example.com", kind: "master" });
   await t.mutation(api.admin.seed, { secret, accessCode: "default-code" });
 
   const pass = (await unlock("default-code"))!;
@@ -61,15 +62,27 @@ it("opens the admin sign-in for any current code, stops when it is revoked, and 
 
 it("makes only the first person to set up the admin site its master", async () => {
   const t = setup();
-  const create = (email: string) => t.action(api.admin.createMaster, { secret, name: "Ann", email, password: "long enough" });
+  // Loaded late: the auth config reads the stubbed environment as it loads.
+  const { signUpUrl } = await import("../../convex/lib/accounts");
+  const token = async (email: string, admin = true) => (await signUpUrl({ email, admin })).split("#token=")[1];
+  const complete = (token: string, key = secret) => t.action(api.signup.complete, { secret: key, token, name: "Ann", password: "long enough" });
+  const create = async (email: string) => complete(await token(email));
   await signIn(t, "customer@example.com");
-  await expect(t.action(api.admin.createMaster, { secret: "wrong", name: "Ann", email: "a@example.com", password: "long enough" })).rejects.toThrow(/denied/);
-  await expect(create("customer@example.com")).rejects.toThrow(/already has a Berthwise account/);
+  await expect(complete(await token("a@example.com"), "wrong")).rejects.toThrow(/denied/);
+  await expect(create("customer@example.com")).rejects.toThrow(/no longer works/);
   expect(await t.query(api.admin.needsMaster, { secret })).toBe(true);
   const results = await Promise.allSettled([create("first@example.com"), create("second@example.com")]);
   expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
   expect(await t.run(ctx => ctx.db.query("admins").collect())).toMatchObject([{ role: "master" }]);
   expect(await t.query(api.admin.needsMaster, { secret })).toBe(false);
+
+  // From here only an invitation makes an admin, and each link makes one account.
+  await expect(create("stranger@example.com")).rejects.toThrow(/no longer works/);
+  await t.run(async ctx => ctx.db.insert("admins", { email: "invited@example.com", role: await ctx.db.insert("adminRoles", { name: "Reader", permissions: ["sources:view"] }) }));
+  await expect(complete(await token("invited@example.com", false))).rejects.toThrow(/no longer works/);
+  await create("invited@example.com");
+  expect(await t.query(internal.admin.adminStatus, { email: "invited@example.com" })).toBe("active");
+  await expect(create("invited@example.com")).rejects.toThrow(/no longer works/);
 });
 
 it("keeps admins within the permissions they hold, and signs out one whose access is removed", async () => {
@@ -77,25 +90,19 @@ it("keeps admins within the permissions they hold, and signs out one whose acces
   const master = await signIn(t, "master@example.com");
   const manager = await signIn(t, "manager@example.com");
   const editor = await signIn(t, "editor@example.com");
-  await t.mutation(internal.admin.saveMaster, { userId: master.userId, email: "master@example.com" });
+  await t.mutation(internal.signup.claimAdmin, { userId: master.userId, email: "master@example.com", kind: "master" });
   const saveRole = (client: typeof master.client, name: string, permissions: Permission[]) => client.mutation(api.access.saveRole, { name, permissions });
   await saveRole(master.client, "Manager", ["access:manage", "sources:view"]);
   await saveRole(master.client, "Editor", ["site:edit", "site:publish"]);
   await saveRole(master.client, "Reader", ["sources:view"]);
   const { roles } = await master.client.query(api.access.overview, {});
   const role = (name: string) => roles.find(item => item.name === name)!.id;
-  await master.client.mutation(internal.access.insertAdmin, { userId: manager.userId, email: "manager@example.com", roleId: role("Manager") });
-  await master.client.mutation(internal.access.insertAdmin, { userId: editor.userId, email: "editor@example.com", roleId: role("Editor") });
-  // Adding an admin ends the sessions its sign-up created.
-  expect(await manager.client.query(api.auth.getCurrentUser, {})).toBeNull();
-
-  const again = async (userId: string) => {
-    const now = Date.now();
-    const session = await t.mutation(components.betterAuth.adapter.create, { input: { model: "session", data: { userId, token: crypto.randomUUID(), expiresAt: now + 3_600_000, createdAt: now, updatedAt: now } } });
-    return t.withIdentity({ subject: userId, sessionId: session._id });
-  };
-  const asManager = await again(manager.userId);
-  const asEditor = await again(editor.userId);
+  await t.run(async ctx => {
+    await ctx.db.insert("admins", { userId: manager.userId, email: "manager@example.com", role: role("Manager") });
+    await ctx.db.insert("admins", { userId: editor.userId, email: "editor@example.com", role: role("Editor") });
+  });
+  const asManager = manager.client;
+  const asEditor = editor.client;
   const { admins } = await asManager.query(api.access.overview, {});
   const admin = (email: string) => admins.find(item => item.email === email)!.id;
 
@@ -114,7 +121,7 @@ it("keeps admins within the permissions they hold, and signs out one whose acces
 it("keeps landing page edits as a draft until someone allowed to publishes them", async () => {
   const t = setup();
   const master = await signIn(t, "master@example.com");
-  await t.mutation(internal.admin.saveMaster, { userId: master.userId, email: "master@example.com" });
+  await t.mutation(internal.signup.claimAdmin, { userId: master.userId, email: "master@example.com", kind: "master" });
   const withRole = async (email: string, permissions: Permission[]) => {
     const { userId, client } = await signIn(t, email);
     const role = await t.run(ctx => ctx.db.insert("adminRoles", { name: email, permissions }));
