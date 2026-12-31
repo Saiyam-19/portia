@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo } from 'react'
+import { Fragment, useId, useMemo } from 'react'
 import { ArrowUp, Calculator } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { EstimateDefinition } from '@/lib/chat/contracts'
@@ -60,7 +60,11 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
         {priced && (
           <p className="tabular-nums sm:text-end">
             <span className="block text-xs text-ink-3">{complete ? 'Total' : 'Total so far'}</span>
-            {headline.map(({ currency, amount }) => <span key={currency} className="block text-[15px] leading-5 font-semibold text-ink">{currency} {grouped(amount, currency)}</span>)}
+            {/* Joined by a plus: side by side, the two currencies read as the same sum converted. */}
+            <span className="block text-[15px] leading-5 font-semibold text-ink">
+              {headline.map(({ currency, amount }, index) => <Fragment key={currency}>{index > 0 && ' + '}<span className="whitespace-nowrap">{currency} {grouped(amount, currency)}</span></Fragment>)}
+            </span>
+            {headline.length > 1 && converted?.status === 'missing' && <span className="mt-0.5 block text-xs text-ink-3">Enter the exchange rate for a single total</span>}
           </p>
         )}
       </header>
