@@ -102,7 +102,7 @@ function Row({
             onClick={onSelect}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left text-[12.5px] transition-colors duration-150 group-focus-within:pr-15 group-hover:pr-15',
+              'flex h-full min-w-0 flex-1 items-center gap-2 px-2 text-left text-[12.5px] transition-colors duration-150 group-has-focus-visible:pr-15 group-hover:pr-15',
               active ? 'font-medium text-ink' : 'text-ink-2 hover:text-ink',
             )}
           >
@@ -113,7 +113,7 @@ function Row({
             )}
             <span className="truncate">{c.title}</span>
           </button>
-          <div className="pointer-events-none absolute right-0.5 flex items-center opacity-0 transition-opacity duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+          <div className="pointer-events-none absolute right-0.5 flex items-center opacity-0 transition-opacity duration-150 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
             <button
               type="button"
               aria-label={`Rename ${c.title}`}
