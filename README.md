@@ -106,7 +106,8 @@ Accounts use email and password through Better Auth on Convex. Passwords are 8 t
 
 - **Confirming the address.** Signing up emails a link, and the account can't sign in until it is opened. Opening it also signs in. Someone with an unconfirmed account, including anyone who signed up before this was required, gets a new link when they sign in with the right password.
 - **Forgotten passwords.** "Forgot password?" emails a link to `/reset-password`. It works once, within an hour, and ends every session. It also confirms the address.
-- **Taken addresses.** Sign-up and reset answer the same whether or not an address has an account. Only the owner of the address learns which, by email.
+- **Checking the address.** The sign-in screens check an email as it is typed (`checkEmail` in `convex/auth.ts`). Signing in needs an address with an account, signing up one without, and the admin site one with admin access. Any address will do for the master admin. Anyone can therefore learn whether an address has an account, but not that it belongs to an admin. Checks are limited per IP address (`PORTIA_CHECKS_PER_MINUTE` and `_PER_HOUR`, 20 and 120 by default); past that the form works without them.
+- **Taken addresses.** Submitting a sign-up or reset still answers the same whether or not an address has an account, and emails its owner.
 
 There are two modes:
 

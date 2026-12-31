@@ -54,6 +54,8 @@ const BUDGETS = {
   upload: { minute: ["PORTIA_UPLOADS_PER_MINUTE", 10, 30], hour: ["PORTIA_UPLOADS_PER_HOUR", 60, 120] },
   /** Admin access code attempts, counted per IP address. */
   access: { minute: ["PORTIA_ACCESS_PER_MINUTE", 5, 20], hour: ["PORTIA_ACCESS_PER_HOUR", 30, 120] },
+  /** Addresses checked while typing on the sign-in screens, counted per IP address. */
+  check: { minute: ["PORTIA_CHECKS_PER_MINUTE", 20, 60], hour: ["PORTIA_CHECKS_PER_HOUR", 120, 120] },
   /** Account emails, counted per recipient, so nobody can flood someone else's inbox. */
   email: { minute: ["PORTIA_EMAILS_PER_MINUTE", 3, 20], hour: ["PORTIA_EMAILS_PER_HOUR", 10, 120] },
 } as const;

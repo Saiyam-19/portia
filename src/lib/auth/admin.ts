@@ -20,11 +20,12 @@ export async function hasAdminPass(): Promise<boolean> {
   return pass ? await fetchQuery(api.admin.passValid, { secret, pass }, { url }) : false;
 }
 
+const clientIp = async () => (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+
 /** Checks the access code and, when it is right, lets this browser through to the sign-in screen. */
 export async function enterAccessCode(code: string): Promise<boolean> {
   const { convexUrl: url, serverSecret: secret } = serverConfig();
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  const pass = await fetchMutation(api.admin.unlock, { secret, code, ip }, { url });
+  const pass = await fetchMutation(api.admin.unlock, { secret, code, ip: await clientIp() }, { url });
   if (!pass) return false;
   (await cookies()).set(PASS_COOKIE, pass, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: PASS_SECONDS,
@@ -41,4 +42,10 @@ export async function needsMaster(): Promise<boolean> {
 export async function createMaster(account: { name: string; email: string; password: string }): Promise<void> {
   const { convexUrl: url, serverSecret: secret } = serverConfig();
   await fetchAction(api.admin.createMaster, { secret, ...account }, { url });
+}
+
+/** What is wrong with an address for a sign-in screen, or null when it will do. */
+export async function checkAddress(email: string, use: "admin" | "existing" | "new"): Promise<string | null> {
+  const { convexUrl: url, serverSecret: secret } = serverConfig();
+  return await fetchMutation(api.auth.checkEmail, { secret, email, use, ip: await clientIp() }, { url });
 }
