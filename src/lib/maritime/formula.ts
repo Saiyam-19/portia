@@ -35,9 +35,9 @@ const FUNCTIONS: Record<string, { args: [number, number]; shown: string }> = {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 1234567.5 → 1,234,567.5, without passing through a float. */
-export function grouped(value: string) {
+export function grouped(value: string, currency?: string) {
   const [whole, fraction] = value.split(".");
-  return whole.replace(/\B(?=(\d{3})+$)/g, ",") + (fraction === undefined ? "" : `.${fraction}`);
+  return whole.replace(currency === "INR" ? /\B(?=(\d{2})*\d{3}$)/g : /\B(?=(\d{3})+$)/g, ",") + (fraction === undefined ? "" : `.${fraction}`);
 }
 
 const TOKEN = /\s*(?:(\d+(?:\.\d+)?|\.\d+)(?![\w.])|"([^"]*)"|\$([a-z][a-z0-9_]*)|([a-z]+)|(\*\*|==|!=|<=|>=|[<>+\-*/(),]))/iy;

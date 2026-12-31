@@ -28,7 +28,7 @@ const CELL = 'text-end whitespace-nowrap tabular-nums'
 
 function outcome(charge: Charge) {
   switch (charge.status) {
-    case 'ok': return isZero(charge.amount) ? { amount: 'Nil', detail: 'Doesn’t apply with these details' } : { amount: grouped(charge.amount), detail: /^[\d,.]+$/.test(charge.formula) ? 'Flat rate' : charge.formula }
+    case 'ok': return isZero(charge.amount) ? { amount: 'Nil', detail: 'Doesn’t apply with these details' } : { amount: grouped(charge.amount, charge.currency), detail: /^[\d,.]+$/.test(charge.formula) ? 'Flat rate' : charge.formula }
     case 'missing': return { pending: `Needs ${inSentence(charge.field)}` }
     case 'recheck': return { pending: 'Not covered yet', detail: charge.reason }
     case 'error': return { pending: 'Check the details above' }
@@ -46,7 +46,7 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
   // With an exchange rate to apply, the one currency gets a column and what is billed in another sits to its right.
   const foreign = converted ? [...new Set(charges.filter(charge => charge.currency !== converted.currency).map(charge => charge.currency))] : []
   const both = foreign.length > 0
-  const money = (currency: string, amount: string) => foreign.length === 1 ? grouped(amount) : `${currency} ${grouped(amount)}`
+  const money = (currency: string, amount: string) => foreign.length === 1 ? grouped(amount, currency) : `${currency} ${grouped(amount, currency)}`
   const totalLabel = complete ? 'Total' : 'Total so far'
   const reasons = [...new Set(charges.flatMap(charge => charge.status === 'recheck' ? [charge.reason] : []))]
   return (
@@ -60,7 +60,7 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
         {priced && (
           <p className="tabular-nums sm:text-end">
             <span className="block text-xs text-ink-3">{complete ? 'Total' : 'Total so far'}</span>
-            {headline.map(({ currency, amount }) => <span key={currency} className="block text-[15px] leading-5 font-semibold text-ink">{currency} {grouped(amount)}</span>)}
+            {headline.map(({ currency, amount }) => <span key={currency} className="block text-[15px] leading-5 font-semibold text-ink">{currency} {grouped(amount, currency)}</span>)}
           </p>
         )}
       </header>
@@ -100,7 +100,7 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
                 </th>
                 {!amount ? <td colSpan={both ? 2 : 1} className="py-2 pe-4 text-end text-xs leading-5 text-orange">{pending}</td>
                   : both ? <>
-                    <td className={cn(CELL, 'py-2 ps-2', amount === 'Nil' || !charge.converted ? 'text-ink-3' : 'text-ink')}>{!abroad || amount === 'Nil' ? amount : charge.converted ? grouped(charge.converted) : '–'}</td>
+                    <td className={cn(CELL, 'py-2 ps-2', amount === 'Nil' || !charge.converted ? 'text-ink-3' : 'text-ink')}>{!abroad || amount === 'Nil' ? amount : charge.converted ? grouped(charge.converted, converted?.currency) : '–'}</td>
                     <td className={cn(CELL, 'py-2 ps-4 pe-4', amount === 'Nil' ? 'text-ink-3' : 'text-ink')}>{abroad && charge.status === 'ok' && (amount === 'Nil' ? amount : money(charge.currency, charge.amount))}</td>
                   </> : <td className={cn(CELL, 'py-2 pe-4', amount === 'Nil' ? 'text-ink-3' : 'text-ink')}>{amount !== 'Nil' && `${charge.currency} `}{amount}</td>}
               </tr>
@@ -117,9 +117,9 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
                   {both && converted && totals.length === 1 && <span className="mt-0.5 block text-xs font-normal text-ink-3 tabular-nums wrap-anywhere">{converted.status === 'ok' ? converted.formula : `${converted.currency} needs ${inSentence(converted.field)}`}</span>}
                 </th>
                 {both ? <>
-                  <td className={cn(CELL, 'py-2.5 ps-2', !inOne && 'text-ink-3')}>{inOne ? grouped(inOne) : '–'}</td>
+                  <td className={cn(CELL, 'py-2.5 ps-2', !inOne && 'text-ink-3')}>{inOne ? grouped(inOne, converted?.currency) : '–'}</td>
                   <td className={cn(CELL, 'py-2.5 ps-4 pe-4')}>{abroad && money(currency, amount)}</td>
-                </> : <td className={cn(CELL, 'py-2.5 pe-4')}>{currency} {grouped(amount)}</td>}
+                </> : <td className={cn(CELL, 'py-2.5 pe-4')}>{currency} {grouped(amount, currency)}</td>}
               </tr>
             )
           })}
@@ -130,7 +130,7 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
                 {converted.status === 'ok' && <span className="mt-0.5 block text-xs font-normal text-ink-3 tabular-nums wrap-anywhere">{converted.formula}</span>}
               </th>
               {converted.status === 'ok' ? <>
-                <td className={cn(CELL, 'py-2.5 ps-2')}>{grouped(converted.amount)}</td>
+                <td className={cn(CELL, 'py-2.5 ps-2')}>{grouped(converted.amount, converted.currency)}</td>
                 <td />
               </> : <td colSpan={2} className="py-2.5 pe-4 text-end text-xs leading-5 font-normal text-ink-3">Needs {inSentence(converted.field)}</td>}
             </tr>
