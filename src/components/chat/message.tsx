@@ -5,9 +5,12 @@ import { Check, Copy } from 'lucide-react'
 import { Button, Tooltip } from '@/components/berthwise/ui/button'
 import { Markdown } from '@/components/berthwise/markdown'
 import { tokenize } from '@/lib/berthwise/mentions'
+import EstimateCard from './estimate-card'
 import FormCard from './form-card'
 import { Sources, VesselCard } from './response-details'
 import { formatDuration, LiveWork, ThinkingRow, TurnFold, WorkGroup, WorkingHeader, type WorkEntry } from './work-log'
+import type { EstimateDefinition } from '@/lib/chat/contracts'
+import type { EstimateValues } from '@/lib/maritime/estimate'
 import type { Segment, TurnWork } from './chat-view'
 
 interface Props extends TurnWork {
@@ -20,11 +23,14 @@ interface Props extends TurnWork {
   formDisabled?: boolean
   onFormSubmit?: (toolCallId: string, data: Record<string, string>, note: string) => void
   onFormCancel?: (toolCallId: string, note: string) => void
+  estimateValues: (estimate: EstimateDefinition) => EstimateValues
+  onEstimateChange: (toolCallId: string, values: EstimateValues) => void
+  onAsk: (message: string) => void
 }
 
 type Block =
   | { kind: 'work'; entries: WorkEntry[] }
-  | Extract<Segment, { kind: 'text' | 'card' }>
+  | Extract<Segment, { kind: 'text' | 'card' | 'estimate' }>
 
 /** Consecutive thoughts and tool calls become one run of work between pieces of the answer. */
 function toBlocks(segments: Segment[]): Block[] {
@@ -85,7 +91,7 @@ function foldLabel(interrupted: Props['interrupted'], duration?: number) {
   return time ? `Worked for ${time}` : 'Worked'
 }
 
-export default function Message({ id, role, segments, details, priorTurns = [], streaming, interrupted, startedAt, endedAt, formDisabled, onWorkToggle, onFormSubmit, onFormCancel }: Props) {
+export default function Message({ id, role, segments, details, priorTurns = [], streaming, interrupted, startedAt, endedAt, formDisabled, onWorkToggle, onFormSubmit, onFormCancel, estimateValues, onEstimateChange, onAsk }: Props) {
   const content = segments.flatMap(segment => segment.kind === 'text' ? [segment.content] : []).join('\n\n')
   // An interrupted turn opens its work so the partial steps stay in view.
   const [foldToggled, setFoldOpen] = useState<boolean | null>(null)
@@ -110,6 +116,7 @@ export default function Message({ id, role, segments, details, priorTurns = [], 
     const last = index === blocks.length - 1
     if (block.kind === 'work') return streaming && last ? <LiveWork key={index} entries={block.entries} /> : <WorkGroup key={index} entries={block.entries} />
     if (block.kind === 'text') return <Markdown key={index} content={block.content} streaming={streaming && last} />
+    if (block.kind === 'estimate') return <EstimateCard key={block.estimate.toolCallId} estimate={block.estimate} values={estimateValues(block.estimate)} busy={formDisabled} onChange={values => onEstimateChange(block.estimate.toolCallId, values)} onAsk={onAsk} />
     return <FormCard key={block.formCard.toolCallId} formCard={block.formCard} disabled={formDisabled} onSubmit={(data, note) => onFormSubmit?.(block.formCard.toolCallId, data, note)} onCancel={note => onFormCancel?.(block.formCard.toolCallId, note)} />
   }
 

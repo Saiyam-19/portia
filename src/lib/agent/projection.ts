@@ -1,7 +1,7 @@
 import { publicAnswer } from '../../../convex/lib/publicChat';
-import { formInputSchema, type FormDefinition, type PublicEvent } from "../chat/contracts";
+import { estimateInputSchema, formInputSchema, type FormDefinition, type PublicEvent } from "../chat/contracts";
 import type { FinishedTurn, Segment } from "./store";
-import { FORM_TOOL } from "./tools";
+import { ESTIMATE_TOOL, FORM_TOOL } from "./tools";
 
 /** A line of `turn.readable` or `session.stream()`; see libfx's StreamLine. */
 export type StreamLine = {
@@ -29,13 +29,13 @@ const STOP_ERRORS: Record<string, string> = {
 /**
  * Folds one turn's stream lines into the display projection and the public events
  * the browser receives. Tool inputs and outputs stay server-side;
- * only a successfully shown form is published, because the user has to answer it.
+ * only a form or estimate card that was successfully shown is published, because the user works in it.
  */
 export class TurnFold {
   readonly segments: Segment[] = [];
   form: FormDefinition | undefined;
   end: Omit<FinishedTurn, "turnId" | "segments" | "usage"> | undefined;
-  private readonly formInputs = new Map<string, unknown>();
+  private readonly cardInputs = new Map<string, unknown>();
   private epoch = 0;
   private pending = "";
 
@@ -76,7 +76,7 @@ export class TurnFold {
     switch (line.type) {
       case "tool_start": {
         if (!line.id || !line.name) return [];
-        if (line.name === FORM_TOOL) this.formInputs.set(line.id, line.input);
+        if (line.name === FORM_TOOL || line.name === ESTIMATE_TOOL) this.cardInputs.set(line.id, line.input);
         if (this.segments.some(segment => segment.type === "tool" && segment.id === line.id)) return [];
         this.segments.push({ type: "tool", id: line.id, name: line.name, status: "running" });
         return [{ type: "tool", id: line.id, name: line.name, status: "running" }];
@@ -89,11 +89,19 @@ export class TurnFold {
         else this.segments.push({ type: "tool", id: line.id, name: line.name, status });
         const events: PublicEvent[] = [{ type: "tool", id: line.id, name: line.name, status }];
         if (line.name === FORM_TOOL && !line.isError) {
-          const parsed = formInputSchema.safeParse(this.formInputs.get(line.id));
+          const parsed = formInputSchema.safeParse(this.cardInputs.get(line.id));
           if (parsed.success) {
             this.form = { ...parsed.data, toolCallId: line.id };
             this.segments.push({ type: "form", form: this.form });
             events.push({ type: "form", form: this.form });
+          }
+        }
+        if (line.name === ESTIMATE_TOOL && !line.isError) {
+          const parsed = estimateInputSchema.safeParse(this.cardInputs.get(line.id));
+          if (parsed.success) {
+            const estimate = { ...parsed.data, toolCallId: line.id };
+            this.segments.push({ type: "estimate", estimate });
+            events.push({ type: "estimate", estimate });
           }
         }
         return events;

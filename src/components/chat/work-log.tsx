@@ -14,6 +14,8 @@ type Tool = Extract<Segment, { kind: 'tool' }>
 const TOOLS: Record<string, { icon: LucideIcon; active: string; done: string }> = {
   bash: { icon: SquareTerminal, active: 'Working in the workspace', done: 'Worked in the workspace' },
   calculate_charge_batch: { icon: Calculator, active: 'Calculating charges', done: 'Calculated charges' },
+  show_estimate: { icon: Calculator, active: 'Building the estimate', done: 'Built the estimate' },
+  update_estimate: { icon: Calculator, active: 'Updating the estimate', done: 'Updated the estimate' },
   consult_port_agent: { icon: Anchor, active: 'Consulting the port agent', done: 'Consulted the port agent' },
   search_vessels: { icon: Ship, active: 'Searching vessels', done: 'Searched vessels' },
   get_vessel: { icon: Ship, active: 'Checking vessel details', done: 'Checked vessel details' },

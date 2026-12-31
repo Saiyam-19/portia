@@ -5,7 +5,7 @@ import { createAnthropicFetch } from "./anthropic";
 import { customProvider, MODEL, modelMode, type ModelMode } from "./models";
 import { ndjsonLines, TurnFold, type StreamLine } from "./projection";
 import { buildTurnInput, INSTRUCTIONS, portDate, type FormReply, type MemoryContext } from "./prompt";
-import type { AgentStore, TurnUsage } from "./store";
+import type { AgentStore, CurrentEstimate, TurnUsage } from "./store";
 import { createTools, type ToolScope } from "./tools";
 import { createTransport, UsageLedger } from "./transport";
 import type { FilesContext } from '../artifacts/shared';
@@ -35,6 +35,7 @@ export type Claim = {
   formResponse: FormReply["response"] | null;
   memoryContext: MemoryContext | null;
   filesContext?: FilesContext | null;
+  estimates?: CurrentEstimate[];
 };
 
 export type AgentDeps = {
@@ -197,6 +198,7 @@ export class BerthwiseAgent {
       today: portDate(),
       memory: claim.memoryContext,
       files: claim.filesContext,
+      estimates: claim.estimates,
       message: claim.message,
       formReply: claim.formResponse ? { form: claim.form, response: claim.formResponse } : null,
     });

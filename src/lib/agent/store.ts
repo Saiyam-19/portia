@@ -1,14 +1,19 @@
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { ChatSource, FormDefinition, VesselDetails } from "../chat/contracts";
+import type { ChatSource, EstimateDefinition, FormDefinition, VesselDetails } from "../chat/contracts";
+import type { EstimateValues } from "../maritime/estimate";
 import type { MountedArtifact } from '../artifacts/shared';
 
 export type Segment =
   | { type: "text"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "tool"; id: string; name: string; status: "running" | "done" | "error" }
-  | { type: "form"; form: FormDefinition };
+  | { type: "form"; form: FormDefinition }
+  | { type: "estimate"; estimate: EstimateDefinition };
+
+/** An estimate card and its inputs as they stand. */
+export type CurrentEstimate = { estimate: EstimateDefinition; values: EstimateValues };
 
 export type TurnUsage = { modelCalls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
 
@@ -40,6 +45,8 @@ export interface AgentStore {
   runningTurn(fxSessionId: string): Promise<{ turnId: string; requestId: string } | null>;
   workspaceState(conversationId: string, ownerId: string): Promise<WorkspaceState | null>;
   commitWorkspace(commit: WorkspaceCommit): Promise<{ ok: true; version: number } | { ok: false; reason: string }>;
+  /** Changes inputs of the newest card, or the one with this title. Null if there is none; throws if an input doesn't fit. */
+  updateEstimate(change: { conversationId: string; ownerId: string; title?: string; values: EstimateValues }): Promise<CurrentEstimate | null>;
   artifactContent?(key: string, ownerId: string): Promise<string>;
 }
 
@@ -60,6 +67,9 @@ export function convexStore(options: { convexUrl: string; secret: string }): Age
     async markCompacted(fxSessionId) { await client.mutation(api.agent.markCompacted, { secret, fxSessionId }); },
     async runningTurn(fxSessionId) { return await client.query(api.agent.runningTurn, { secret, fxSessionId }); },
     async workspaceState(id, ownerId) { return await client.query(api.agent.workspaceState, { secret, conversationId: conversationId(id), ownerId }); },
+    async updateEstimate(change) {
+      return await client.mutation(api.agent.updateEstimate, { secret, ...change, conversationId: conversationId(change.conversationId) });
+    },
     async artifactContent(key, ownerId) {
       const { readStoredMarkdown } = await import('../artifacts/storage');
       return readStoredMarkdown(ownerId, key);

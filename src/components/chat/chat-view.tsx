@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { usePaginatedQuery, useQuery } from 'convex/react'
+import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { ArrowDown, Loader2 } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
-import type { ChatRequest, PublicEvent, TurnDetails } from '@/lib/chat/contracts'
+import type { ChatRequest, EstimateDefinition, PublicEvent, TurnDetails } from '@/lib/chat/contracts'
 import { readEvents, responseError } from '@/lib/chat/stream-client'
+import { initialValues, type EstimateValues } from '@/lib/maritime/estimate'
 import Message from './message'
 import Composer from './composer'
 import ChatWorkspace from '@/components/dashboard/chat-workspace'
@@ -19,12 +20,12 @@ import { ScrollArea } from '@/components/berthwise/ui/scroll-area'
 import { PromptRail, type RailItem } from './prompt-rail'
 import { flatten } from './work-log'
 
-export type FormField = { name: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; value?: string; required?: boolean }
+export type FormField = { name: string; label: string; type: 'text' | 'number' | 'date' | 'select' | 'radio' | 'textarea'; placeholder?: string; options?: string[]; unit?: string; hint?: string; value?: string; required?: boolean; min?: number }
 export type FormCard = { toolCallId: string; title: string; description?: string; assumptions?: string[]; fields: FormField[]; response: FormResponse | null }
-export type Segment = { kind: 'text'; content: string } | { kind: 'reasoning'; content: string } | { kind: 'tool'; id: string; tool: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard }
+export type Segment = { kind: 'text'; content: string } | { kind: 'reasoning'; content: string } | { kind: 'tool'; id: string; tool: string; status: 'running' | 'done' | 'error' } | { kind: 'card'; formCard: FormCard } | { kind: 'estimate'; estimate: EstimateDefinition }
 export type TurnWork = { id: string; segments: Segment[]; details?: TurnDetails; startedAt?: number; endedAt?: number }
 type ChatItem = TurnWork & { role: 'user' | 'assistant'; priorTurns?: TurnWork[]; streaming?: boolean; interrupted?: 'cancelled' | 'error'; attachments?: ArtifactRef[] }
-type StoredSegment = { type: 'text'; text: string } | { type: 'reasoning'; text: string } | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error' } | { type: 'form'; form: Omit<FormCard, 'response'> }
+type StoredSegment = { type: 'text'; text: string } | { type: 'reasoning'; text: string } | { type: 'tool'; id: string; name: string; status: 'running' | 'done' | 'error' } | { type: 'form'; form: Omit<FormCard, 'response'> } | { type: 'estimate'; estimate: EstimateDefinition }
 type FormResponse = { toolCallId: string; title: string; values: Record<string, string>; note?: string; cancelled: boolean }
 type EndStatus = Extract<PublicEvent, { type: 'end' }>['status']
 /** The turn this tab is streaming. It stands in for the stored turn until the stored copy has caught up. */
@@ -36,6 +37,7 @@ const toolSegment = (id: string, name: string, status: 'running' | 'done' | 'err
 function fromStored(segment: StoredSegment): Segment | null {
   if (segment.type === 'text' || segment.type === 'reasoning') return { kind: segment.type, content: segment.text }
   if (segment.type === 'tool') return segment.name === FORM_TOOL ? null : toolSegment(segment.id, segment.name, segment.status)
+  if (segment.type === 'estimate') return { kind: 'estimate', estimate: segment.estimate }
   return { kind: 'card', formCard: { ...segment.form, response: null } }
 }
 
@@ -58,6 +60,8 @@ function applyEvent(live: Live, event: PublicEvent): Live {
     }
     case 'form':
       return { ...live, segments: [...segments, { kind: 'card', formCard: { ...event.form, response: null } }] }
+    case 'estimate':
+      return { ...live, segments: [...segments, { kind: 'estimate', estimate: event.estimate }] }
     case 'end':
       return { ...live, ended: true, endedAt: Date.now(), status: event.status, error: event.error }
     default:
@@ -99,6 +103,9 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   const initialSent = useRef(false)
   const sending = useRef(false)
   const reconnects = useRef(0)
+  const editEstimate = useMutation(api.conversations.editEstimate)
+  /** Estimate inputs changed here and not saved yet, by card. They are what the card shows until then. */
+  const [drafts, setDrafts] = useState<Record<string, EstimateValues>>({})
   const streamAbort = useRef<AbortController | null>(null)
   useEffect(() => () => streamAbort.current?.abort(), [])
 
@@ -113,6 +120,23 @@ export default function ChatView({ conversationId, initialMessage, initialReques
   // Release a stream that is still open after the saved turn has finished.
   useEffect(() => { if (storedFinished && streamed && !streamed.ended) streamAbort.current?.abort() }, [storedFinished, streamed])
   const running = conversation?.state === 'running' || Boolean(live && !live.ended)
+
+  const estimates = conversation?.estimates
+  const saveDrafts = useCallback(async () => {
+    if (!conversation) return
+    // A card is saved with its turn, so edits made while that is still running wait for it.
+    const ready = Object.entries(drafts).filter(([id]) => estimates?.some(item => item.toolCallId === id))
+    await Promise.all(ready.map(async ([toolCallId, values]) => {
+      await editEstimate({ conversationId: conversation.id, toolCallId, values })
+      // Anything typed since then is still a draft.
+      setDrafts(({ [toolCallId]: latest, ...rest }) => latest === values || !latest ? rest : { ...rest, [toolCallId]: latest })
+    }))
+  }, [conversation, drafts, estimates, editEstimate])
+  useEffect(() => {
+    if (!Object.keys(drafts).length) return
+    const timer = setTimeout(() => void saveDrafts().catch(() => { /* kept as a draft, and saved with the next edit or message */ }), 600)
+    return () => clearTimeout(timer)
+  }, [drafts, saveDrafts])
 
   /** Streams a turn's events into `live` until the server closes the stream. */
   const follow = useCallback(async (response: Response, base: Omit<Live, 'requestId' | 'segments' | 'ended' | 'startedAt'>) => {
@@ -154,6 +178,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     const requestId = options.requestId ?? crypto.randomUUID()
     setLive({ requestId, prompt, showPrompt: options.showPrompt, segments: [], ended: false, startedAt: Date.now(), attachments: options.attachments })
     try {
+      await saveDrafts()
       const response = await fetch('/api/chat', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...request, conversationId: conversation.id, requestId } satisfies ChatRequest),
@@ -173,7 +198,7 @@ export default function ChatView({ conversationId, initialMessage, initialReques
     } finally {
       sending.current = false
     }
-  }, [conversation, follow])
+  }, [conversation, follow, saveDrafts])
 
   const send = useCallback(async (text: string, requestId?: string) => {
     const message = text.trim()
@@ -280,6 +305,9 @@ export default function ChatView({ conversationId, initialMessage, initialReques
                   formDisabled={running}
                   onWorkToggle={() => { followRef.current = false }}
                   onFormSubmit={(id, values, note) => answerForm(id, values, note, false)}
+                  estimateValues={estimate => drafts[estimate.toolCallId] ?? estimates?.find(item => item.toolCallId === estimate.toolCallId)?.values ?? initialValues(estimate)}
+                  onEstimateChange={(id, values) => setDrafts(current => ({ ...current, [id]: values }))}
+                  onAsk={message => { if (!running) void submit({ message }, message, { showPrompt: true }) }}
                   onFormCancel={(id, note) => answerForm(id, {}, note, true)}
                 />
               </div>

@@ -1,6 +1,9 @@
 import { SUPPORTED_PORTS } from "../maritime/ports";
 import { artifactPath, type FilesContext } from "../artifacts/shared";
 import { systemPrompt, TURN } from "../prompts";
+import { compileEstimate } from "../maritime/estimate";
+import type { CurrentEstimate } from "./store";
+import { figures } from "./tools";
 
 /**
  * The system prompt is byte-identical for every request of every conversation, so
@@ -24,7 +27,7 @@ export type FormReply = {
 
 /** Keeps stored text from closing the envelope it is quoted in. */
 function quoted(text: string) {
-  return text.replace(/<\/(context|memory|file|notes|removed)>/gi, "<\\/$1>");
+  return text.replace(/<\/(context|memory|file|notes|removed|estimate)>/gi, "<\\/$1>");
 }
 
 export function formReplyText({ form, response }: FormReply): string {
@@ -46,7 +49,7 @@ export function portDate(now = new Date()): string {
 }
 
 /** The user message that starts a turn: a small context envelope, then what the user said. */
-export function buildTurnInput(options: { today: string; memory: MemoryContext | null; message: string | null; formReply: FormReply | null; files?: FilesContext | null }): string {
+export function buildTurnInput(options: { today: string; memory: MemoryContext | null; message: string | null; formReply: FormReply | null; files?: FilesContext | null; estimates?: CurrentEstimate[] }): string {
   const parts = [`<context>`, `date: ${options.today}`];
   const memory = options.memory;
   if (memory && memory.kind !== "none") {
@@ -61,6 +64,9 @@ export function buildTurnInput(options: { today: string; memory: MemoryContext |
     for (const file of options.files.files) parts.push(`file: ${JSON.stringify({ name: file.name, path: artifactPath(file.id), revision: file.revision })}`);
     for (const id of options.files.removed) parts.push(`file removed or unavailable: ${artifactPath(id)}`);
     for (const file of options.files.attached) parts.push(`attached to this message: ${JSON.stringify({ name: file.name, path: artifactPath(file.id) })}`);
+  }
+  for (const { estimate, values } of options.estimates ?? []) {
+    parts.push("<estimate>", quoted(JSON.stringify({ title: estimate.title, inputs_now: values, ...figures(compileEstimate(estimate)(values)) })), "</estimate>");
   }
   parts.push(`</context>`, "");
   if (options.formReply) parts.push(formReplyText(options.formReply));

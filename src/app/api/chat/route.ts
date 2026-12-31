@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       formResponse: claim.formResponse,
       memoryContext: claim.memoryContext,
       filesContext: claim.filesContext,
+      estimates: claim.estimates,
     }));
   } catch (error) {
     return errorResponse(error);

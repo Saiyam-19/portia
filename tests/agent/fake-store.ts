@@ -45,5 +45,6 @@ export class FakeStore implements AgentStore {
     this.version += 1;
     return { ok: true as const, version: this.version };
   }
+  async updateEstimate() { return null; }
   digest() { return [...this.memory].map(([path, content]) => ({ path, hash: contentHash(content) })); }
 }
