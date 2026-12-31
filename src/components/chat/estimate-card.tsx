@@ -1,10 +1,11 @@
 'use client'
 
-import { Fragment, useId, useMemo } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Calculator } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { EstimateDefinition } from '@/lib/chat/contracts'
 import { compileEstimate, type Charge, type EstimateValues } from '@/lib/maritime/estimate'
+import { latestRate, type ExchangeRate } from '@/lib/maritime/exchange-rate'
 import { grouped } from '@/lib/maritime/formula'
 import { TURN } from '@/lib/prompts'
 import { cn } from '@/lib/utils'
@@ -35,11 +36,43 @@ function outcome(charge: Charge) {
   }
 }
 
+/** Fills in an empty exchange rate: on a card made before rates came with it, or after the user cleared it. */
+function LatestRate({ from, to, onRate }: { from: string; to: string; onRate: (rate: ExchangeRate) => void }) {
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle')
+  const load = async () => {
+    setState('loading')
+    const rate = await latestRate(from, to)
+    if (rate) onRate(rate)
+    else setState('failed')
+  }
+  return (
+    <button type="button" disabled={state === 'loading'} onClick={() => void load()} className="rounded-xs text-brand hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:text-ink-3 disabled:no-underline">
+      {state === 'loading' ? 'Getting rate…' : state === 'failed' ? 'No rate found. Try again' : 'Use latest rate'}
+    </button>
+  )
+}
+
 /** The model writes the fields and formulas once; every edit after that is priced here, without it. */
 export default function EstimateCard({ estimate, values, busy = false, onChange, onAsk }: Props) {
   const id = useId()
   const price = useMemo(() => compileEstimate(estimate), [estimate])
   const { charges, totals, converted, complete } = useMemo(() => price(values), [price, values])
+  /** Rates fetched here, by field, to date them. Those the card came with are dated in the card. */
+  const [fetched, setFetched] = useState<Record<string, ExchangeRate>>({})
+  // A rate can arrive after another detail has changed.
+  const current = useRef(values)
+  useEffect(() => { current.current = values }, [values])
+  const tagFor = (field: EstimateDefinition['fields'][number]) => {
+    const value = values[field.name]
+    const currency = Object.entries(estimate.convert?.rates ?? {}).find(([, name]) => name === field.name)?.[0]
+    if (currency && !value) return <LatestRate from={currency} to={estimate.convert!.to} onRate={rate => {
+      setFetched(rates => ({ ...rates, [field.name]: rate }))
+      onChange({ ...current.current, [field.name]: rate.value })
+    }} />
+    const date = value === fetched[field.name]?.value ? fetched[field.name]?.date : value === field.value ? estimate.rateDates?.[field.name] : undefined
+    if (value && date) return `Rate of ${date.split('-').reverse().join('/')}`
+    return field.assumed && value === field.value ? 'Assumed' : undefined
+  }
   const priced = charges.some(charge => charge.status === 'ok' && !isZero(charge.amount))
   const headline = converted?.status === 'ok' ? [converted] : totals.filter(total => !isZero(total.amount))
   const open = charges.filter(charge => charge.status !== 'ok').length
@@ -75,7 +108,7 @@ export default function EstimateCard({ estimate, values, busy = false, onChange,
             key={field.name}
             field={{ ...field, required: false, min: 0 }}
             value={values[field.name] ?? ''}
-            tag={field.assumed && values[field.name] === field.value ? 'Assumed' : undefined}
+            tag={tagFor(field)}
             onChange={value => onChange({ ...values, [field.name]: value })}
           />
         ))}

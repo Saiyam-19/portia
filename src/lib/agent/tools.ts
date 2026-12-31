@@ -2,6 +2,7 @@ import { z } from "zod";
 import { estimateInputSchema, formInputSchema } from "../chat/contracts";
 import { calculateChargeBatch, chargeCalculationsSchema } from "../maritime/calculator-batch";
 import { compileEstimate, initialValues, type Computed } from "../maritime/estimate";
+import { missingRates, withRates, withRatesFirst } from "../maritime/exchange-rate";
 import { getVessel, searchVessels } from "../maritime/vessels";
 import { ESTIMATE_SHOWN_RESULT, FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
 import type { AgentStore } from "./store";
@@ -131,9 +132,11 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
       inputSchema: schema(estimateInputSchema),
       idempotent: true,
       writes: true,
-      execute(input) {
+      async execute(input, context) {
         const estimate = estimateInputSchema.parse(input);
-        return { ...figures(compileEstimate(estimate)(initialValues(estimate))), next: ESTIMATE_SHOWN_RESULT };
+        const price = compileEstimate(estimate);
+        const rates = await missingRates(estimate, { fetchImpl: deps.fetchImpl, signal: context.signal });
+        return withRatesFirst(rates, { ...figures(price(initialValues(withRates(estimate, rates)))), next: ESTIMATE_SHOWN_RESULT });
       },
     },
     {
