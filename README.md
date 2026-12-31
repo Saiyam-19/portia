@@ -48,7 +48,7 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
 | `src/app/(app)` | The app: login, dashboard, chats, artifacts |
 | `src/app/api` | Chat, streaming, cancel, libfx queue, uploads, auth |
 | `src/lib/agent` | Agent, models, transport, bash workspace |
-| `src/lib/maritime` | Charge calculator, vessel lookup, port document loader |
+| `src/lib/maritime` | Charge calculator, estimate formulas, vessel lookup, port document loader |
 | `src/lib/artifacts` | Upload conversion and storage |
 | `src/lib/prompts.ts` | Every model prompt and starter question |
 | `src/lib/site` | Landing page content: what admins can edit, its defaults, image optimising |
@@ -70,7 +70,11 @@ The model is mocked by default (`PORTIA_MODEL_MODE=mock`). It's a scripted strea
   - `bash`, which runs in a workspace for the conversation with the port documents mounted read-only under `/ports`
   - `calculate_charge_batch`, for decimal arithmetic
   - `search_vessels` and `get_vessel`
-  - `ask_user_input`, which shows assumptions and asks for missing inputs, including cargo type and quantity for cargo calls. Answers arrive as the next prompt.
+  - `show_estimate`, which shows a card with the details a cost turns on and a formula for each charge. The browser reprices it on every edit, without the model
+  - `update_estimate`, which changes a card's details when the user asks for that in words
+  - `ask_user_input`, a form for what must be known before a card can exist, such as which port. Answers arrive as the next prompt.
+
+  [docs/codebase/estimates.md](docs/codebase/estimates.md) describes the card.
 - **Caching.** The system prompt and the tool list are identical on every request. Anything that varies (the date, memory, form answers, attachments) goes in a `<context>` block at the start of each user turn. History is therefore append-only, and every request reuses the cached prefix. The Anthropic adapter (`src/lib/agent/anthropic.ts`) sets the cache breakpoints and records cached-token usage. An error that comes back before any output is returned as an HTTP error, so libfx retries it.
 - **Limits.** Each turn allows at most 24 model calls and expires after 15 minutes. A conversation can run one turn at a time, and each user has rolling request limits. Compaction runs at about 400k tokens (`PORTIA_CONTEXT_WINDOW` lowers this). After compaction, the next turn sends memory and notes again in full.
 

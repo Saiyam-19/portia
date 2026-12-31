@@ -9,7 +9,7 @@ export const chargeCalculationsSchema = z.array(z.object({
 }).strict()).min(1).max(24);
 
 /** Money is always shown to the paisa/cent and rounded up, never down, so an estimate never falls short. */
-function amount(result: string) {
+export function amount(result: string) {
   const rounded = new Decimal(result).toDecimalPlaces(2, Decimal.ROUND_CEIL);
   return rounded.isZero() ? "0.00" : rounded.toFixed(2);
 }

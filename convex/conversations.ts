@@ -4,10 +4,11 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { claimMemoryContext, consumeBudget, currentOwner, fail, ownedConversation, requireOwner } from "./lib/chat";
-import { vConversationState, vForm, vFormResponse, vMemoryContext, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
+import { vConversationState, vEstimate, vEstimateInputs, vForm, vFormResponse, vFormValues, vMemoryContext, vSegment, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 import { vArtifactRef, vFilesContext } from './validators';
 import { publicAnswer, uploadSources } from './lib/publicChat';
 import { artifactRef, mountedArtifacts, ownedArtifact } from './lib/artifacts';
+import { estimateOf, saveInputs } from './lib/estimates';
 import { MAX_CONVERSATION_FILES, MAX_TURN_ATTACHMENTS } from '../src/lib/artifacts/shared';
 import { TURN } from '../src/lib/prompts';
 
@@ -22,6 +23,7 @@ const conversationView = v.object({
   pinned: v.boolean(),
   state: vConversationState,
   pendingForm: v.union(vForm, v.null()),
+  estimates: v.array(vEstimateInputs),
   updatedAt: v.number(),
 });
 
@@ -48,6 +50,7 @@ function viewConversation(conversation: Doc<"conversations">) {
     pinned: conversation.pinned ?? false,
     state: conversation.state,
     pendingForm: conversation.pendingForm ?? null,
+    estimates: conversation.estimates ?? [],
     updatedAt: conversation.updatedAt,
   };
 }
@@ -153,6 +156,19 @@ export const update = mutation({
   },
 });
 
+/** Saves what the user typed into an estimate card, so a reload and the model both see it. */
+export const editEstimate = mutation({
+  args: { conversationId: v.id("conversations"), toolCallId: v.string(), values: vFormValues },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const conversation = await ownedConversation(ctx, args.conversationId, await requireOwner(ctx));
+    const inputs = conversation.estimates?.find(item => item.toolCallId === args.toolCallId);
+    if (!inputs) fail("NOT_FOUND", "That estimate no longer exists.");
+    await saveInputs(ctx, conversation, inputs, args.values, true);
+    return null;
+  },
+});
+
 /** Replaces a new chat's stand-in title with a generated one, unless the user has renamed it since. */
 export const applyGeneratedTitle = mutation({
   args: { conversationId: v.id("conversations"), placeholder: v.string(), title: v.string() },
@@ -194,6 +210,8 @@ const claimResult = v.object({
   formResponse: v.union(vFormResponse, v.null()),
   memoryContext: v.union(vMemoryContext, v.null()),
   filesContext: v.union(vFilesContext, v.null()),
+  /** Estimate cards the user has edited, with their inputs as they stand. */
+  estimates: v.array(v.object({ estimate: vEstimate, values: vFormValues })),
   /** The stand-in title this claim gave a new chat, until a generated one replaces it. */
   titlePlaceholder: v.union(v.string(), v.null()),
 });
@@ -228,7 +246,7 @@ export const claimTurn = mutation({
       return {
         replayed: true, turnId: prior._id, requestId: prior.requestId, conversationId: conversation._id, ownerId,
         fxSessionId: conversation.fxSessionId ?? null, status: prior.status,
-        message: null, form: null, formResponse: prior.formResponse ?? null, memoryContext: null, filesContext: null, titlePlaceholder: null,
+        message: null, form: null, formResponse: prior.formResponse ?? null, memoryContext: null, filesContext: null, estimates: [], titlePlaceholder: null,
       };
     }
     if (conversation.state === "running") fail("BUSY", "A response is still running in this conversation.");
@@ -277,6 +295,10 @@ export const claimTurn = mutation({
 
     await consumeBudget(ctx, ownerId, "run");
     const memoryContext = await claimMemoryContext(ctx, conversation);
+    const estimates = (await Promise.all((conversation.estimates ?? []).filter(item => item.edited).slice(-4).map(async item => {
+      const estimate = await estimateOf(ctx, item);
+      return estimate ? [{ estimate, values: item.values }] : [];
+    }))).flat();
     const now = Date.now();
     // Only a typed first message is worth titling; an attachments-only one keeps its stand-in.
     const titlePlaceholder = conversation.nextOrder === 0 && args.message?.trim() ? titleFrom(args.message) : null;
@@ -300,7 +322,7 @@ export const claimTurn = mutation({
     return {
       replayed: false, turnId, requestId: args.requestId, conversationId: conversation._id, ownerId,
       fxSessionId: conversation.fxSessionId ?? null, status: "running" as const,
-      message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext, titlePlaceholder,
+      message: message ?? null, form: formResponse ? form : null, formResponse: formResponse ?? null, memoryContext, filesContext, estimates, titlePlaceholder,
     };
   },
 });

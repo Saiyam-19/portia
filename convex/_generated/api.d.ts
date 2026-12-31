@@ -21,6 +21,7 @@ import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_admin from "../lib/admin.js";
 import type * as lib_artifacts from "../lib/artifacts.js";
 import type * as lib_chat from "../lib/chat.js";
+import type * as lib_estimates from "../lib/estimates.js";
 import type * as lib_gate from "../lib/gate.js";
 import type * as lib_memory from "../lib/memory.js";
 import type * as lib_publicChat from "../lib/publicChat.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   "lib/admin": typeof lib_admin;
   "lib/artifacts": typeof lib_artifacts;
   "lib/chat": typeof lib_chat;
+  "lib/estimates": typeof lib_estimates;
   "lib/gate": typeof lib_gate;
   "lib/memory": typeof lib_memory;
   "lib/publicChat": typeof lib_publicChat;

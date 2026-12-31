@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { vArtifactRef, vConversationState, vForm, vFormResponse, vPermission, vSegment, vSiteImage, vSitePart, vTurnDetails, vTurnStatus, vUsage } from "./validators";
+import { vArtifactRef, vConversationState, vEstimateInputs, vForm, vFormResponse, vPermission, vSegment, vSiteImage, vSitePart, vTurnDetails, vTurnStatus, vUsage } from "./validators";
 
 export default defineSchema({
   conversations: defineTable({
@@ -14,6 +14,8 @@ export default defineSchema({
     state: vConversationState,
     activeTurnId: v.optional(v.id("turns")),
     pendingForm: v.optional(vForm),
+    /** Inputs of the conversation's latest estimate cards, oldest first. */
+    estimates: v.optional(v.array(vEstimateInputs)),
     nextOrder: v.number(),
     /** Memory files (path → content hash) this conversation's model context already contains. */
     memorySeen: v.array(v.object({ path: v.string(), hash: v.string() })),

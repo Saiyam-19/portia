@@ -2,7 +2,7 @@
 
 ## Berthing location
 
-Resolve the location to the most specific dock, pier, berth or terminal that affects the requested charges. Ask for the missing location in the form if the call details leave multiple applicable rates. Show the selected location in the estimate. If the location is undecided, show alternatives or a partial estimate and identify which charges remain open.
+Resolve the location to the most specific dock, pier, berth or terminal that affects the requested charges. If the call details leave multiple applicable rates, make the location a detail the user chooses in the estimate, and leave it empty rather than assume one. The charges that depend on it stay out of the total until it is chosen, and the estimate says so.
 
 - [Mumbai](../../data/ports/mumbai/mumbai-sor-2026-05.md#L268) distinguishes docks, stream and Jawahar Dweep or Pir Pau for cargo pilotage. [Berth hire](../../data/ports/mumbai/mumbai-sor-2026-05.md#L740) separates Indira Dock and its group from Prince’s and Victoria Docks. Check [pier dues](../../data/ports/mumbai/mumbai-sor-2026-05.md#L867) for Jawahar Dweep and Pir Pau and [wharfage](../../data/ports/mumbai/mumbai-sor-2026-05.md#L1175) for the individual pier.
 - [Jaigarh](../../data/ports/jaigarh/jaigarh-tariff-2026-05.md#L12) distinguishes mechanized bulk, non-mechanized bulk, LPG/chemical and container berths. At JNPA check the specific terminal’s schedule alongside the port-wide rules.

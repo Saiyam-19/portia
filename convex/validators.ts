@@ -38,7 +38,40 @@ export const vForm = v.object({
   assumptions: v.optional(v.array(v.string())),
   fields: v.array(vFormField),
 });
+export const vEstimate = v.object({
+  toolCallId: v.string(),
+  title: v.string(),
+  basis: v.string(),
+  fields: v.array(v.object({
+    name: v.string(),
+    label: v.string(),
+    type: v.union(v.literal("number"), v.literal("date"), v.literal("select"), v.literal("radio")),
+    options: v.optional(v.array(v.string())),
+    unit: v.optional(v.string()),
+    hint: v.string(),
+    value: v.optional(v.string()),
+    assumed: v.optional(v.boolean()),
+  })),
+  lines: v.array(v.object({
+    id: v.string(),
+    label: v.optional(v.string()),
+    kind: v.union(v.literal("amount"), v.literal("exact")),
+    formula: v.string(),
+    currency: v.optional(v.string()),
+    unit: v.optional(v.string()),
+  })),
+  convert: v.optional(v.object({ to: v.string(), rates: v.record(v.string(), v.string()) })),
+  notes: v.optional(v.array(v.string())),
+});
 export const vFormValues = v.record(v.string(), v.string());
+/** The current inputs of an estimate card. The card itself is a segment of its turn. */
+export const vEstimateInputs = v.object({
+  turnId: v.id("turns"),
+  toolCallId: v.string(),
+  values: vFormValues,
+  /** Set once the user has changed them, so the model is told what they are now. */
+  edited: v.boolean(),
+});
 export const vFormResponse = v.object({
   toolCallId: v.string(),
   title: v.string(),
@@ -63,6 +96,7 @@ export const vSegment = v.union(
   v.object({ type: v.literal("reasoning"), text: v.string() }),
   v.object({ type: v.literal("tool"), id: v.string(), name: v.string(), status: v.union(v.literal("done"), v.literal("error"), v.literal("running")) }),
   v.object({ type: v.literal("form"), form: vForm }),
+  v.object({ type: v.literal("estimate"), estimate: vEstimate }),
 );
 export const vUsage = v.object({
   modelCalls: v.number(),

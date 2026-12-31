@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { formInputSchema } from "../chat/contracts";
+import { estimateInputSchema, formInputSchema } from "../chat/contracts";
 import { calculateChargeBatch, chargeCalculationsSchema } from "../maritime/calculator-batch";
+import { compileEstimate, initialValues, type Computed } from "../maritime/estimate";
 import { getVessel, searchVessels } from "../maritime/vessels";
-import { FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
+import { ESTIMATE_SHOWN_RESULT, FORM_SHOWN_RESULT, TOOL_DESCRIPTIONS } from "../prompts";
 import type { AgentStore } from "./store";
 import { conversationWorkspace } from "./workspace";
 
@@ -37,7 +38,30 @@ const calculationInput = z.object({ calculations: chargeCalculationsSchema }).st
 const searchInput = z.object({ query: z.string().min(1).max(160), limit: z.number().int().min(1).max(50).default(5) }).strict();
 const vesselInput = z.object({ id: z.string().min(1).max(20), id_type: z.enum(["imo", "mmsi"]).default("imo") }).strict();
 
+const estimateChange = z.object({
+  title: z.string().max(120).optional().describe("The estimate's title. Default: the newest one."),
+  values: z.record(z.string(), z.string().max(120)).describe("New value by field name. Other fields keep theirs."),
+}).strict();
+
 export const FORM_TOOL = "ask_user_input" satisfies keyof typeof TOOL_DESCRIPTIONS;
+export const ESTIMATE_TOOL = "show_estimate" satisfies keyof typeof TOOL_DESCRIPTIONS;
+
+/** A card's figures as the model reads them. */
+export function figures({ charges, totals, converted, complete }: Computed) {
+  const outcome = (charge: Computed["charges"][number]) => {
+    switch (charge.status) {
+      case "ok": return `${charge.currency} ${charge.amount} = ${charge.formula}`;
+      case "missing": return `waiting for: ${charge.field}`;
+      case "recheck": return `not covered: ${charge.reason}`;
+      default: return "can't be calculated from these inputs";
+    }
+  };
+  return {
+    charges: Object.fromEntries(charges.map(charge => [charge.label, outcome(charge)])),
+    [complete ? "total" : "total_so_far"]: totals.map(total => `${total.currency} ${total.amount}`),
+    ...(converted ? { converted: converted.status === "ok" ? `${converted.currency} ${converted.amount} at ${converted.formula}` : `waiting for: ${converted.field}` } : {}),
+  };
+}
 
 /**
  * The tool list is built once and never varies by user or turn: tool schemas sit
@@ -99,6 +123,29 @@ export function createTools(deps: { store: AgentStore; fetchImpl?: typeof fetch 
           await deps.store.recordDetails(scope(context).turnId, [], vessel);
         }
         return vessel;
+      },
+    },
+    {
+      name: ESTIMATE_TOOL,
+      description: TOOL_DESCRIPTIONS[ESTIMATE_TOOL],
+      inputSchema: schema(estimateInputSchema),
+      idempotent: true,
+      writes: true,
+      execute(input) {
+        const estimate = estimateInputSchema.parse(input);
+        return { ...figures(compileEstimate(estimate)(initialValues(estimate))), next: ESTIMATE_SHOWN_RESULT };
+      },
+    },
+    {
+      name: "update_estimate",
+      description: TOOL_DESCRIPTIONS.update_estimate,
+      inputSchema: schema(estimateChange),
+      idempotent: true,
+      writes: true,
+      async execute(input, context) {
+        const { ownerId, conversationId } = scope(context);
+        const current = await deps.store.updateEstimate({ conversationId, ownerId, ...estimateChange.parse(input) });
+        return current ? figures(compileEstimate(current.estimate)(current.values)) : { error: "There is no such estimate in this conversation. Use show_estimate." };
       },
     },
     {

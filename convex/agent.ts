@@ -1,13 +1,15 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { conversationNotes, memoryFiles, memoryHead, requireServer, seenAfterWrite } from "./lib/chat";
 import { contentHash, memorySetError, notesError } from "./lib/memory";
-import { vForm, vMemoryFile, vSegment, vUsage } from "./validators";
+import { vEstimate, vForm, vFormValues, vMemoryFile, vSegment, vUsage } from "./validators";
 import { vArtifactRef, vChatSource, vVesselDetails } from './validators';
 import { uploadSources } from './lib/publicChat';
 import { artifactRef, mountedArtifacts } from './lib/artifacts';
+import { estimateOf, MAX_ESTIMATES, saveInputs } from './lib/estimates';
+import { initialValues } from '../src/lib/maritime/estimate';
 
 // The agent runtime calls these from the Next server. Tool executions, hooks and queue
 // deliveries run without a user session, so each call carries the server secret.
@@ -53,6 +55,14 @@ export const recordDetails = mutation({
   },
 });
 
+/** Starts keeping the inputs of the estimate cards a turn showed. */
+async function registerEstimates(ctx: MutationCtx, turn: Doc<"turns">, segments: Doc<"turns">["segments"]) {
+  const shown = segments.flatMap(segment => segment.type === "estimate"
+    ? [{ turnId: turn._id, toolCallId: segment.estimate.toolCallId, values: initialValues(segment.estimate), edited: false }] : []);
+  const conversation = shown.length ? await ctx.db.get(turn.conversationId) : null;
+  if (conversation) await ctx.db.patch(conversation._id, { estimates: [...(conversation.estimates ?? []), ...shown].slice(-MAX_ESTIMATES) });
+}
+
 /**
  * Records how a turn ended. Only a running turn changes; a turn the user cancelled
  * keeps its status but receives the partial output, and repeats are no-ops, so the
@@ -75,10 +85,12 @@ export const finishTurn = mutation({
     if (!turn) return null;
     const now = Date.now();
     if (turn.status === "cancelled" && !turn.segments.length) {
+      await registerEstimates(ctx, turn, args.segments);
       await ctx.db.patch(turn._id, { segments: args.segments, ...(args.usage ? { usage: args.usage } : {}), updatedAt: now });
       return null;
     }
     if (turn.status !== "running") return null;
+    await registerEstimates(ctx, turn, args.segments);
     await ctx.db.patch(turn._id, {
       status: args.status, segments: args.segments, updatedAt: now,
       ...(args.error ? { error: args.error.slice(0, 500) } : {}),
@@ -93,6 +105,22 @@ export const finishTurn = mutation({
       // The session may not hold what this turn's prompt carried; resend it next turn.
       ...(args.status === "error" ? { memoryRefresh: true } : {}),
     });
+    return null;
+  },
+});
+
+/** Changes inputs of the newest estimate card, or the one with the given title, for the model. */
+export const updateEstimate = mutation({
+  args: { secret: v.string(), conversationId: v.id("conversations"), ownerId: v.string(), title: v.optional(v.string()), values: vFormValues },
+  returns: v.union(v.object({ estimate: vEstimate, values: vFormValues }), v.null()),
+  handler: async (ctx, args) => {
+    requireServer(args.secret);
+    const conversation = await ownedBy(ctx, args.conversationId, args.ownerId);
+    for (const inputs of [...(conversation?.estimates ?? [])].reverse()) {
+      const estimate = await estimateOf(ctx, inputs);
+      if (!estimate || (args.title && estimate.title !== args.title)) continue;
+      return await saveInputs(ctx, conversation!, inputs, args.values, false);
+    }
     return null;
   },
 });
