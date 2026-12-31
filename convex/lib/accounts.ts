@@ -1,4 +1,5 @@
 import type { ActionCtx } from "../_generated/server";
+import { looksLikeEmail } from "../../src/lib/email";
 import { createAuth } from "../auth";
 import { fail, label } from "./chat";
 import { isAllowedEmail } from "./gate";
@@ -15,7 +16,7 @@ export async function createAdminAccount(
 ) {
   const name = label(args.name, "The name");
   const email = args.email.trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) fail("INVALID_INPUT", "Enter a valid email address.");
+  if (!looksLikeEmail(email)) fail("INVALID_INPUT", "Enter a valid email address.");
   if (!isAllowedEmail(email)) fail("INVALID_INPUT", "This address isn’t on the deployment’s allowed list (PORTIA_ALLOWED_EMAILS).");
   const { internalAdapter, password: { hash } } = await createAuth(ctx).$context;
   if (await internalAdapter.findUserByEmail(email)) fail("CONFLICT", "That address already has a Berthwise account. Use a different one for admin access.");

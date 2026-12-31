@@ -7,10 +7,11 @@ import type { BetterAuthOptions } from "better-auth/minimal";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { DataModel } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import authConfig from "./auth.config";
 import { ADMIN_HEADER, PROVISION_HEADER, basicAuthEnabled, hasServerSecret, isAllowedEmail, portiaEnabled } from "./lib/gate";
 import { permissionsOf } from "./lib/admin";
+import { consumeBudget, requireServer } from "./lib/chat";
 import { vPermission } from "./validators";
 
 const AUTH_BASE_PATH = "/api/auth";
@@ -70,7 +71,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) =>
           input: { model: "user", where: [{ field: "_id", value: user.id }], update: { emailVerified: true } },
         });
       },
-      // Sign-up answers the same for a taken address, so only its owner learns that it is taken.
+      // Sign-up answers the same for a taken address, so its owner is told by email.
       onExistingUserSignUp: async ({ user }) => {
         if (!await belongsHere(ctx, user.email, false)) return;
         await requireRunMutationCtx(ctx).runMutation(internal.email.send, { to: user.email, kind: "exists", url: `${appUrl}/login` });
@@ -149,5 +150,27 @@ export const getCurrentUser = query({
     const admin = await ctx.db.query("admins").withIndex("by_user", q => q.eq("userId", user._id)).unique();
     if (admin && !admin.role) return null;
     return { id: user._id, email: user.email, name: user.name, isAdmin: admin !== null, permissions: await permissionsOf(ctx, admin?.role ?? null) };
+  },
+});
+
+/** Whether an address will do on a sign-in screen, checked as it is typed: null, or the problem to show. */
+export const checkEmail = mutation({
+  args: { secret: v.string(), email: v.string(), use: v.union(v.literal("admin"), v.literal("existing"), v.literal("new")), ip: v.string() },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { secret, use, ip, ...args }) => {
+    requireServer(secret);
+    await consumeBudget(ctx, `ip:${ip}`, "check");
+    const email = args.email.trim().toLowerCase();
+    if (!isAllowedEmail(email)) return "This email isn’t allowed here.";
+    if (use === "admin") {
+      // Adding an admin creates the account and this entry together, so the entry answers for both.
+      const admin = await ctx.db.query("admins").withIndex("by_email", q => q.eq("email", email)).unique();
+      if (!admin) return "No admin account uses this email.";
+      return admin.role ? null : "This email’s admin access was removed.";
+    }
+    // Admin accounts count here too. Told apart, they would give away who the admins are.
+    const user: unknown = await ctx.runQuery(components.betterAuth.adapter.findOne, { model: "user", where: [{ field: "email", value: email }] });
+    if (use === "new") return user ? "This email already has an account. Sign in instead." : null;
+    return user ? null : "No account uses this email.";
   },
 });

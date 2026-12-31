@@ -8,6 +8,7 @@ import { authClient } from '@/lib/auth/client'
 import { ACCESS_CODE } from '@/lib/access-code'
 import { track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
+import { EmailField, type EmailUse } from './email-field'
 import { FIELD } from './field'
 import { KeepFocus, Lede, Message, Morph, Part, SubmitButton } from './motion'
 import { PASSWORD_MISMATCH, PasswordField } from './password-field'
@@ -29,6 +30,9 @@ const SCREENS: Record<Screen, { title: string; lede: string; submit: string; fie
   setup: { title: 'Create the master admin', lede: 'The first account on this site can do everything, and adds the other admins.', submit: 'Create master admin', fields: ['name', 'email', 'password', 'confirmation'] },
 }
 const ADMIN_SIGNIN = { ...SCREENS.signin, title: 'Admin sign in', lede: 'Use your admin account. Other Berthwise accounts don’t work here.' }
+
+/** The screens that check the address as it is typed. The rest show one already sent to. */
+const EMAIL_USE: Partial<Record<Screen, EmailUse>> = { signin: 'existing', forgot: 'existing', signup: 'new', setup: 'any' }
 
 const NOTICES: Record<string, string> = {
   'password-changed': 'Your password is changed. Sign in with the new one.',
@@ -185,12 +189,7 @@ export default function LoginForm({ basicSignup, admin = false, gate = 'open' }:
         </>}
 
         <Part open={has('email')}>
-          <label htmlFor="email" className={labelText}>Email</label>
-          <input
-            id="email" type="email" value={email} onChange={(e) => set('email')(e.target.value)}
-            required disabled={!has('email')} readOnly={sent !== null} placeholder="you@company.com" autoComplete="email"
-            className={cn(FIELD, 'mt-1.5')}
-          />
+          <EmailField value={email} onChange={set('email')} use={EMAIL_USE[screen]} disabled={!has('email')} readOnly={sent !== null} />
         </Part>
 
         <Part open={has('password')}>

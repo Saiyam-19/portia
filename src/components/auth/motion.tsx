@@ -37,9 +37,9 @@ export function Lede({ children }: { children: string }) {
   )
 }
 
-/** A part only some screens have. The padding is the gap above it, and room for focus rings, which would be clipped. */
+/** A part only some screens have. The padding is the gap above it, and room for focus rings, which would be clipped. A tooltip needs more, so it lifts the clipping. */
 export function Part({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
-  return <Collapse open={open} className="-mx-1 px-1"><div className={cn('pt-3 pb-1', className)}>{children}</div></Collapse>
+  return <Collapse open={open} className="-mx-1 px-1 has-[[role=tooltip]]:overflow-visible"><div className={cn('pt-3 pb-1', className)}>{children}</div></Collapse>
 }
 
 /** An error or a notice, which keeps its text while it closes. */
