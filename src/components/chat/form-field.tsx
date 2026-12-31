@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FormField } from './chat-view'
 
-/** `tag` sits at the end of the label, such as a note that the value is an assumption. */
-export function Field({ field, value, onChange, tag }: { field: FormField; value: string; onChange: (value: string) => void; tag?: string }) {
+/** `tag` sits at the end of the label, such as a note that the value is an assumption, or a small button. */
+export function Field({ field, value, onChange, tag }: { field: FormField; value: string; onChange: (value: string) => void; tag?: ReactNode }) {
   const id = useId()
   const required = field.required !== false
   return (

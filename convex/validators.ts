@@ -61,6 +61,7 @@ export const vEstimate = v.object({
     unit: v.optional(v.string()),
   })),
   convert: v.optional(v.object({ to: v.string(), rates: v.record(v.string(), v.string()) })),
+  rateDates: v.optional(v.record(v.string(), v.string())),
   notes: v.optional(v.array(v.string())),
 });
 export const vFormValues = v.record(v.string(), v.string());

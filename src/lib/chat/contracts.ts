@@ -76,7 +76,8 @@ export const estimateInputSchema = z.object({
 });
 
 export type EstimateInput = z.infer<typeof estimateInputSchema>;
-export type EstimateDefinition = EstimateInput & { toolCallId: string };
+/** `rateDates`: the day of each exchange rate the app filled in, by field name. */
+export type EstimateDefinition = EstimateInput & { toolCallId: string; rateDates?: Record<string, string> };
 export type FormField = z.infer<typeof formFieldSchema>;
 export type FormDefinition = FormInput & { toolCallId: string };
 

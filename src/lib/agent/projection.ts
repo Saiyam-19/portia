@@ -1,5 +1,6 @@
 import { publicAnswer } from '../../../convex/lib/publicChat';
 import { estimateInputSchema, formInputSchema, type FormDefinition, type PublicEvent } from "../chat/contracts";
+import { ratesIn, withRates } from "../maritime/exchange-rate";
 import type { FinishedTurn, Segment } from "./store";
 import { ESTIMATE_TOOL, FORM_TOOL } from "./tools";
 
@@ -13,6 +14,8 @@ export type StreamLine = {
   id?: string;
   name?: string;
   input?: unknown;
+  /** The start of a tool's result. */
+  content?: string;
   isError?: boolean;
   stopReason?: string;
   error?: { message?: string; code?: string | number };
@@ -99,7 +102,7 @@ export class TurnFold {
         if (line.name === ESTIMATE_TOOL && !line.isError) {
           const parsed = estimateInputSchema.safeParse(this.cardInputs.get(line.id));
           if (parsed.success) {
-            const estimate = { ...parsed.data, toolCallId: line.id };
+            const estimate = { ...withRates(parsed.data, ratesIn(line.content)), toolCallId: line.id };
             this.segments.push({ type: "estimate", estimate });
             events.push({ type: "estimate", estimate });
           }

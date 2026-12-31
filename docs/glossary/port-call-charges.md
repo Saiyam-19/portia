@@ -1,4 +1,4 @@
-# Charges by location and lighthouse dues
+# Charges by location, lighthouse dues and exchange rates
 
 ## Berthing location
 
@@ -17,3 +17,9 @@ Marine Aids to Navigation Dues are a national charge. Include a separate line in
 - The [national notification](../../data/ports/lighthouse-dues.md#L1) applies from 1 September 2022. Foreign-going non-container ships use registered net tonnage at ₹7.50 per NT. Foreign-going container ships use registered vessel TEU at ₹85 per TEU. Gross tonnage and cargo handled cannot substitute for these particulars. Apply the notification’s nil categories, including qualifying coastal vessels.
 - Check [rule 5(4)](https://dgll.nic.in/sites/default/files/2022-12/236034_Accounting%20and%20Financial%20Powers%20Rules.pdf#page=34). Payment covers the vessel for 30 days from when dues became payable. Use the receipt’s validity when available. A covered call incurs no new dues, even at another Indian port. For a budget estimate with no payment history, disclose the assumption that there is no valid receipt. If an earlier payment is mentioned, resolve coverage before adding a new charge.
 - The [DGLL guidance](https://www.dgll.nic.in/faqs) confirms vessel registration details, the effective date and 18% GST. Show tax separately unless excluded. Apply GST once and keep INR separate from other currencies until an exchange rate is known.
+
+## Exchange rates
+
+Estimates convert at the latest daily market rate when the card is made. The card shows the rate’s date, the user can change it, and it stays with the estimate afterwards.
+
+Ports bill at their own rate, so a converted amount is approximate. [Mumbai](../../data/ports/mumbai/mumbai-sor-2026-05.md#L150), for example, uses the RBI or SBI market buying rate on the day the vessel enters port limits. The amount in the schedule’s own currency is the reliable one.
