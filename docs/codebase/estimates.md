@@ -18,7 +18,7 @@ The formulas are part of the page's data, including the rates of options nobody 
 - `if(condition, value, …, otherwise)`, comparisons, `and`, `or` and `not` choose between cases. Only the case that applies is worked out, so a detail that doesn't matter there can stay empty.
 - `recheck("reason")` marks a case the model hasn't priced.
 
-A charge is priced, waiting for a detail, or "Not covered yet". Only priced charges are in the total, and the card says how many aren't. For "Not covered yet", "Work it out" sends the reasons to the model. Currencies are totalled separately. A card with any charge outside INR must have a field for the exchange rate (`convert`). Once it is filled in, the card shows each of those charges in INR too, in a column to the left of the billed amount, and one total in INR. Each charge is converted and rounded up by itself, so the lines add up to the total as shown.
+A charge is priced, waiting for a detail, or "Not covered yet". Only priced charges are in the total, and the card says how many aren't. For "Not covered yet", "Work it out" sends the reasons to the model. Currencies are totalled separately. A card with any charge outside INR must have a field for the exchange rate (`convert`). Once it is filled in, the card shows each of those charges in INR too, in a column to the left of the billed amount, and one total in INR. Each charge is converted and rounded up by itself, so the lines add up to the total as shown. Rupee amounts, and the numbers in a rupee charge's formula, have Indian commas (8,61,229.60). Other currencies have international ones.
 
 ## Edits
 

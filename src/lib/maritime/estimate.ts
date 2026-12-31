@@ -116,7 +116,10 @@ export function compileEstimate(estimate: EstimateInput): (values: EstimateValue
       }
       if (kind === "amount") {
         const currency = currencies.get(id)!;
-        charges.push({ id, label, currency, ...outcome, ...(outcome.status === "ok" ? { converted: inOne(currency, outcome.amount) } : {}) });
+        charges.push({ id, label, currency, ...outcome, ...(outcome.status === "ok" ? {
+          converted: inOne(currency, outcome.amount),
+          formula: outcome.formula.replace(/\d{1,3}(?:,\d{3})+/g, number => grouped(number.replaceAll(",", ""), currency)),
+        } : {}) });
       }
     }
     // A currency with nothing priced yet has no total: 0.00 would read as free.
