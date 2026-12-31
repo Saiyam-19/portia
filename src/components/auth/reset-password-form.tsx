@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { authClient } from '@/lib/auth/client'
 import { KeepFocus, Lede, Message, Morph, Part, SubmitButton } from './motion'
-import { PASSWORD_MISMATCH, PasswordField } from './password-field'
+import { ConfirmPasswordField, PASSWORD_MISMATCH, PasswordField } from './password-field'
 
 /** Opened from the reset email, whose link carries the token in its fragment. */
 export default function ResetPasswordForm() {
@@ -14,6 +14,9 @@ export default function ResetPasswordForm() {
   const [error, setError] = useState<string | null>(null)
 
   const expire = () => { setExpired(true); setError(null) }
+
+  /** Typing answers whatever the last attempt complained about. */
+  const retype = (set: (value: string) => void) => (value: string) => { set(value); setError(null) }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,11 +46,10 @@ export default function ResetPasswordForm() {
         <KeepFocus screen={expired ? 'expired' : 'form'} />
         <Part open={!expired}>
           <label htmlFor="password" className="block text-xs font-medium text-ink-2">New password</label>
-          <PasswordField value={password} onChange={setPassword} isNew disabled={expired} />
+          <PasswordField value={password} onChange={retype(setPassword)} isNew disabled={expired} />
         </Part>
         <Part open={!expired}>
-          <label htmlFor="confirm-password" className="block text-xs font-medium text-ink-2">Confirm new password</label>
-          <PasswordField id="confirm-password" value={confirmation} onChange={setConfirmation} isNew disabled={expired} />
+          <ConfirmPasswordField label="Confirm new password" password={password} value={confirmation} onChange={retype(setConfirmation)} disabled={expired} />
         </Part>
         <Message tone="error" text={error} />
         <div className="pt-3"><SubmitButton label={expired ? 'Get a new link' : 'Change password'} loading={loading} /></div>
