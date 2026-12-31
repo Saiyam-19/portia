@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { EmailField } from './email-field'
 import { FIELD } from './field'
 import { KeepFocus, Lede, Message, Morph, Part, SubmitButton } from './motion'
-import { PASSWORD_MISMATCH, PasswordField } from './password-field'
+import { ConfirmPasswordField, PASSWORD_MISMATCH, PasswordField } from './password-field'
 
 const linkToken = () => new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
 
@@ -28,6 +28,9 @@ export default function SignUpForm() {
       else setError('Couldn’t check the link. Reload the page to try again.')
     })
   }, [])
+
+  /** Typing answers whatever the last attempt complained about. */
+  const retype = (set: (value: string) => void) => (value: string) => { set(value); setError(null) }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -69,11 +72,10 @@ export default function SignUpForm() {
         </Part>
         <Part open={!dead}>
           <label htmlFor="password" className="block text-xs font-medium text-ink-2">Password</label>
-          <PasswordField value={password} onChange={setPassword} isNew disabled={dead} />
+          <PasswordField value={password} onChange={retype(setPassword)} isNew disabled={dead} />
         </Part>
         <Part open={!dead}>
-          <label htmlFor="confirm-password" className="block text-xs font-medium text-ink-2">Confirm password</label>
-          <PasswordField id="confirm-password" value={confirmation} onChange={setConfirmation} isNew disabled={dead} />
+          <ConfirmPasswordField label="Confirm password" password={password} value={confirmation} onChange={retype(setConfirmation)} disabled={dead} />
         </Part>
         <Message tone="error" text={error} />
         <div className="pt-3"><SubmitButton label={dead ? 'Continue' : 'Create account'} loading={loading} disabled={!dead && !email} /></div>

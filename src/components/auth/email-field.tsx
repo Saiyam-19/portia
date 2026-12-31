@@ -1,12 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Check, CircleAlert } from 'lucide-react'
 import { checkEmail } from '@/app/(app)/login/actions'
-import { Tooltip } from '@/components/berthwise/ui/button'
 import { looksLikeEmail } from '@/lib/email'
 import { cn } from '@/lib/utils'
 import { FIELD } from './field'
+import { FieldStatus } from './field-status'
 
 /** What the address is for: signing in to an account, creating one, or creating the master admin, where any will do. */
 export type EmailUse = 'existing' | 'new' | 'any'
@@ -41,16 +40,7 @@ export function EmailField({ value, onChange, use, disabled, readOnly }: { value
     <>
       <div className="flex h-4 items-center justify-between text-xs">
         <label htmlFor="email" className="font-medium text-ink-2">Email</label>
-        <span id="email-status" role="status" className="flex size-4 items-center justify-center">
-          {problem === null && <Check role="img" aria-label="This email works" strokeWidth={2.4} className="size-3.5 animate-[fade-in_100ms_ease-out] text-green" />}
-          {problem && (
-            <Tooltip label={<span aria-hidden>{problem}</span>} align="end">
-              <button type="button" aria-label={problem} className="flex size-4 animate-[fade-in_100ms_ease-out] cursor-default items-center justify-center rounded-full text-red outline-none focus-visible:ring-2 focus-visible:ring-accent">
-                <CircleAlert aria-hidden strokeWidth={2} className="size-3.5" />
-              </button>
-            </Tooltip>
-          )}
-        </span>
+        <FieldStatus id="email-status" problem={problem} okLabel="This email works" />
       </div>
       <input
         id="email" type="email" value={value} onChange={(e) => onChange(e.target.value)}
