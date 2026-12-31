@@ -29,7 +29,7 @@ export function isAllowedEmail(email: unknown): boolean {
   const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
   return Boolean(normalized && (basicAuthEnabled() ? !normalized.endsWith(".invalid") : allowedEmails().has(normalized)));
 }
-/** Both carry the server secret. The first permits creating accounts in private mode. */
+/** Both carry the server secret. The first permits creating an account directly, without a sign-up link. */
 export const PROVISION_HEADER = "x-portia-provision-secret";
 /** Set by the Next server on sign-ins at the admin address, once the browser has passed the access code. */
 export const ADMIN_HEADER = "x-berthwise-admin-secret";

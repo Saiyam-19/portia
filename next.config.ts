@@ -31,7 +31,7 @@ const nextConfig: NextConfig = {
     return [
       ...appHosts.map(host => ({ source: "/", has: [host], destination: "/dashboard", permanent: false })),
       // Once the app has its own address, every other one sends its pages there.
-      ...(appUrl ? ["/login", "/reset-password", "/dashboard/:path*"] : []).map(source => ({ source, missing: appHosts, destination: `${appUrl}${source}`, permanent: false })),
+      ...(appUrl ? ["/login", "/sign-up", "/reset-password", "/dashboard/:path*"] : []).map(source => ({ source, missing: appHosts, destination: `${appUrl}${source}`, permanent: false })),
     ];
   },
   async headers() {

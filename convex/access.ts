@@ -1,12 +1,14 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { action, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { authComponent, createAuth } from "./auth";
-import { createAdminAccount } from "./lib/accounts";
+import { looksLikeEmail } from "../src/lib/email";
+import { adminByEmail, hasAccount, signUpUrl } from "./lib/accounts";
 import { insertCode } from "./lib/accessCodes";
 import { endSessions, permissionsOf, requirePermission, type Admin } from "./lib/admin";
 import { fail, label } from "./lib/chat";
+import { isAllowedEmail } from "./lib/gate";
 import { vPermission } from "./validators";
 import type { Permission } from "../src/lib/permissions";
 
@@ -34,7 +36,7 @@ export const overview = query({
     held: v.array(vPermission),
     admins: v.array(v.object({
       id: v.id("admins"), email: v.string(), name: v.string(),
-      role: v.union(v.literal("master"), v.id("adminRoles"), v.null()), manageable: v.boolean(),
+      role: v.union(v.literal("master"), v.id("adminRoles"), v.null()), manageable: v.boolean(), invited: v.boolean(),
     })),
     roles: v.array(v.object({ id: v.id("adminRoles"), name: v.string(), permissions: v.array(vPermission), admins: v.number(), editable: v.boolean() })),
     codes: v.array(v.object({ id: v.id("accessCodes"), label: v.string(), createdAt: v.number(), lastUsedAt: v.union(v.number(), v.null()) })),
@@ -50,7 +52,8 @@ export const overview = query({
       held: me.permissions,
       admins: await Promise.all(admins.map(async admin => ({
         id: admin._id, email: admin.email, role: admin.role,
-        name: (await authComponent.getAnyUserById(ctx, admin.userId))?.name ?? "",
+        name: admin.userId ? (await authComponent.getAnyUserById(ctx, admin.userId))?.name ?? "" : "",
+        invited: !admin.userId,
         manageable: admin.role !== "master" && admin._id !== me.row._id && held(roles.find(role => role._id === admin.role)?.permissions ?? []),
       }))),
       roles: roles.map(role => ({
@@ -104,7 +107,7 @@ export const removeRole = mutation({
   },
 });
 
-/** A null role removes access: the account is signed out and can't sign in, but keeps its chats. */
+/** A null role removes access: the account is signed out and can't sign in, but keeps its chats. An unused invitation just goes. */
 export const setAdminRole = mutation({
   args: { adminId: v.id("admins"), roleId: v.union(v.id("adminRoles"), v.null()) },
   returns: v.null(),
@@ -115,8 +118,9 @@ export const setAdminRole = mutation({
       if (!await ctx.db.get(roleId)) fail("NOT_FOUND", "That role no longer exists.");
       requireHeld(me, await permissionsOf(ctx, roleId));
     }
-    await ctx.db.patch(adminId, { role: roleId });
-    if (!roleId) await endSessions(ctx, target.userId);
+    if (!roleId && !target.userId) await ctx.db.delete(adminId);
+    else await ctx.db.patch(adminId, { role: roleId });
+    if (!roleId && target.userId) await endSessions(ctx, target.userId);
     return null;
   },
 });
@@ -146,7 +150,7 @@ export const revokeCode = mutation({
 });
 
 // ── Accounts ─────────────────────────────────────────────────────────────────
-// A generated password is shown once to whoever made it, to pass on.
+// An admin chooses their own password. A reset one is generated, and shown once to whoever did it, to pass on.
 
 /** 20 characters without look-alikes, about 116 bits. */
 function newPassword() {
@@ -161,48 +165,48 @@ function newPassword() {
   return password;
 }
 
-export const checkRole = internalQuery({
-  args: { roleId: v.id("adminRoles") },
+/** Emails an invited admin the link they create their account from. */
+async function sendInvite(ctx: MutationCtx, email: string) {
+  await ctx.runMutation(internal.email.send, { to: email, kind: "invite", url: await signUpUrl({ email, admin: true }) });
+}
+
+/** Lets an address in as an admin. Its owner gets a link to prove it's theirs and choose a name and password. */
+export const inviteAdmin = mutation({
+  args: { email: v.string(), roleId: v.id("adminRoles") },
   returns: v.null(),
-  handler: async (ctx, { roleId }) => {
+  handler: async (ctx, { roleId, ...args }) => {
     const me = await requirePermission(ctx, "access:manage");
     if (!await ctx.db.get(roleId)) fail("NOT_FOUND", "That role no longer exists.");
     requireHeld(me, await permissionsOf(ctx, roleId));
+    const email = args.email.trim().toLowerCase();
+    if (!looksLikeEmail(email)) fail("INVALID_INPUT", "Enter a valid email address.");
+    if (!isAllowedEmail(email)) fail("INVALID_INPUT", "This address isn’t on the deployment’s allowed list (PORTIA_ALLOWED_EMAILS).");
+    if (await adminByEmail(ctx, email)) fail("CONFLICT", "That address is already in the list. Change its role there.");
+    if (await hasAccount(ctx, email)) fail("CONFLICT", "That address already has a Berthwise account. Use a different one for admin access.");
+    await ctx.db.insert("admins", { email, role: roleId });
+    await sendInvite(ctx, email);
     return null;
   },
 });
 
-export const insertAdmin = internalMutation({
-  args: { userId: v.string(), email: v.string(), roleId: v.id("adminRoles") },
+export const resendInvite = mutation({
+  args: { adminId: v.id("admins") },
   returns: v.null(),
-  handler: async (ctx, { userId, email, roleId }) => {
-    const me = await requirePermission(ctx, "access:manage");
-    if (!await ctx.db.get(roleId)) fail("NOT_FOUND", "That role no longer exists.");
-    requireHeld(me, await permissionsOf(ctx, roleId));
-    await ctx.db.insert("admins", { userId, email, role: roleId });
-    // Admin sessions only start behind an access code.
-    await endSessions(ctx, userId);
+  handler: async (ctx, { adminId }) => {
+    const target = await manageable(ctx, await requirePermission(ctx, "access:manage"), adminId);
+    if (target.userId) fail("CONFLICT", "They have set up their account already.");
+    await sendInvite(ctx, target.email);
     return null;
-  },
-});
-
-export const addAdmin = action({
-  args: { name: v.string(), email: v.string(), roleId: v.id("adminRoles") },
-  returns: v.object({ password: v.string() }),
-  handler: async (ctx, args): Promise<{ password: string }> => {
-    await ctx.runQuery(internal.access.checkRole, { roleId: args.roleId });
-    const password = newPassword();
-    await createAdminAccount(ctx, { name: args.name, email: args.email, password },
-      account => ctx.runMutation(internal.access.insertAdmin, { ...account, roleId: args.roleId }));
-    return { password };
   },
 });
 
 export const manageableUser = internalQuery({
   args: { adminId: v.id("admins") },
   returns: v.string(),
-  handler: async (ctx, { adminId }) =>
-    (await manageable(ctx, await requirePermission(ctx, "access:manage"), adminId)).userId,
+  handler: async (ctx, { adminId }) => {
+    const { userId } = await manageable(ctx, await requirePermission(ctx, "access:manage"), adminId);
+    return userId ?? fail("CONFLICT", "They haven’t set up their account yet.");
+  },
 });
 
 export const resetPassword = action({

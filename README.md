@@ -104,19 +104,20 @@ Users upload files from the composer (paperclip, drag and drop, or paste), the r
 
 Accounts use email and password through Better Auth on Convex. Passwords are 8 to 128 characters, and are typed twice when choosing one.
 
-- **Confirming the address.** Signing up emails a link, and the account can't sign in until it is opened. Opening it also signs in. Someone with an unconfirmed account, including anyone who signed up before this was required, gets a new link when they sign in with the right password.
+- **Creating an account.** Nobody can create an account before proving their address. Signing up takes only an email, and sends a link to `/sign-up`, where they choose a name and password. The link works for 24 hours, until the account exists. Its signed token holds the address, so nothing is stored before then (`convex/signup.ts`). The master admin and invited admins go through the same steps. Links are limited per IP address (`PORTIA_LINKS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
+- **Older unconfirmed accounts.** Someone whose account dates from before this and was never confirmed gets a confirmation link when they sign in with the right password. Opening it also signs in.
 - **Forgotten passwords.** "Forgot password?" emails a link to `/reset-password`. It works once, within an hour, and ends every session. It also confirms the address.
-- **Checking the address.** The sign-in screens check an email as it is typed (`checkEmail` in `convex/auth.ts`). Signing in needs an address with an account, signing up one without, and the admin site one with admin access. Any address will do for the master admin. Anyone can therefore learn whether an address has an account, but not that it belongs to an admin. Checks are limited per IP address (`PORTIA_CHECKS_PER_MINUTE` and `_PER_HOUR`, 20 and 120 by default); past that the form works without them.
+- **Checking the address.** The sign-in screens check an email as it is typed (`checkEmail` in `convex/auth.ts`). Signing in needs an address with an account, signing up one without, and the admin site one with admin access, whether or not its account is set up yet. Any address will do for the master admin. Anyone can therefore learn whether an address has an account, but not that it belongs to an admin. Checks are limited per IP address (`PORTIA_CHECKS_PER_MINUTE` and `_PER_HOUR`, 20 and 120 by default); past that the form works without them.
 - **Taken addresses.** Submitting a sign-up or reset still answers the same whether or not an address has an account, and emails its owner.
 
 There are two modes:
 
 - `PORTIA_AUTH_MODE=basic` lets anyone sign up.
-- `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`.
+- `PORTIA_AUTH_MODE=private` limits accounts to `PORTIA_ALLOWED_EMAILS`, and turns public sign-up off.
 
 #### Addresses
 
-The landing page, the app and the admin site are one deployment. `SITE_URL` is the landing page (`https://berthwise.in` in production). `APP_SITE_URL` is the app (`https://app.berthwise.in`, and `http://app.localhost:3001` locally): `/` opens the app there, and `/login`, `/reset-password` and `/dashboard` on any other address redirect to it. Without `APP_SITE_URL`, both share `SITE_URL`. The landing page passes a typed question to the app in the URL's fragment, because the two can't share browser storage (`src/lib/handoff.ts`).
+The landing page, the app and the admin site are one deployment. `SITE_URL` is the landing page (`https://berthwise.in` in production). `APP_SITE_URL` is the app (`https://app.berthwise.in`, and `http://app.localhost:3001` locally): `/` opens the app there, and `/login`, `/sign-up`, `/reset-password` and `/dashboard` on any other address redirect to it. Without `APP_SITE_URL`, both share `SITE_URL`. The landing page passes a typed question to the app in the URL's fragment, because the two can't share browser storage (`src/lib/handoff.ts`).
 
 #### Email
 
@@ -127,8 +128,8 @@ The landing page, the app and the admin site are one deployment. `SITE_URL` is t
 The admin site is this same app on its own address, `ADMIN_SITE_URL` (`http://admin.localhost:3001` locally, `https://admin.berthwise.in` in production). Leave it unset and there is no admin site.
 
 - **Access codes.** `/login` on the admin address shows an access code screen. The sign-in form, and the sign-in endpoint behind it, only work after a right code. A browser stays past the screen for 12 hours or until its code is revoked. Attempts are limited per IP address (`PORTIA_ACCESS_PER_MINUTE` and `_PER_HOUR`, 5 and 30 by default).
-- **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. Apart from the very first account, there is no sign-up on the admin site. Whoever adds an admin vouches for the address, so admins get no confirmation email. A reset link asked for on the admin site leads back there, and needs the access code first.
-- **First setup.** `bun run seed:admin` sets the first access code from `ACCESS_CODE`, and changes nothing once there is one. Whoever then enters that code first is asked to create the master admin, so do it right after deploying. Once that account exists the screen never comes back, and the master admin adds everyone else in the settings. In private mode, add the email to `PORTIA_ALLOWED_EMAILS` first.
+- **Accounts.** Admin accounts can sign in only at the admin address, and all other accounts only at the public one. Convex enforces this, so calling its auth endpoint directly doesn't get around the code. Apart from the very first account, an admin account needs an invitation. Adding an admin in the settings lists the address and emails it a link, and the account exists once they open it and choose a password. If the link has expired, signing in or asking for a reset link sends a new one. A reset link asked for on the admin site leads back there, and needs the access code first.
+- **First setup.** `bun run seed:admin` sets the first access code from `ACCESS_CODE`, and changes nothing once there is one. Whoever then enters that code first can create the master admin, from a link emailed to them, so do it right after deploying. Once that account exists the screen never comes back, and the master admin adds everyone else in the settings. In private mode, add the email to `PORTIA_ALLOWED_EMAILS` first.
 - **Settings.** Admins open these from the account menu. A section shows only if the admin's role allows it, and Convex checks the permission again on every call (`src/lib/permissions.ts`).
   - *Site Assets* edits the landing page's copy and images as a draft, with a live preview, then publishes it. See [Landing page content](docs/codebase/site-content.md).
   - *Source Files* shows the port documents the agent reads, Markdown and originals, view-only.

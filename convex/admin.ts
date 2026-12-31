@@ -1,9 +1,7 @@
 import { v } from "convex/values";
-import { api, internal } from "./_generated/api";
-import { action, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { createAdminAccount } from "./lib/accounts";
+import { internalQuery, mutation, query } from "./_generated/server";
 import { insertCode, hashCode } from "./lib/accessCodes";
-import { consumeBudget, fail, requireServer } from "./lib/chat";
+import { consumeBudget, requireServer } from "./lib/chat";
 
 /** Trades an access code for the pass the admin site keeps in a cookie. Null when the code is wrong. */
 export const unlock = mutation({
@@ -30,46 +28,25 @@ export const passValid = query({
   },
 });
 
-/** For the sign-in hook: whether an address belongs to an admin, and to one who still has access. */
+/** For the sign-in hook: whether an address belongs to an admin, and to one with an account and access. */
 export const adminStatus = internalQuery({
   args: { email: v.string() },
-  returns: v.union(v.literal("none"), v.literal("active"), v.literal("removed")),
+  returns: v.union(v.literal("none"), v.literal("active"), v.literal("invited"), v.literal("removed")),
   handler: async (ctx, { email }) => {
     const admin = await ctx.db.query("admins").withIndex("by_email", q => q.eq("email", email)).unique();
     if (!admin) return "none" as const;
-    return admin.role ? "active" as const : "removed" as const;
+    if (!admin.role) return "removed" as const;
+    return admin.userId ? "active" as const : "invited" as const;
   },
 });
 
-/** Whether nobody has claimed the admin site yet. Admin rows are never deleted, so once false it stays false. */
+/** Whether nobody has claimed the admin site yet. The master admin’s row is never deleted, so once false it stays false. */
 export const needsMaster = query({
   args: { secret: v.string() },
   returns: v.boolean(),
   handler: async (ctx, { secret }) => {
     requireServer(secret);
     return await ctx.db.query("admins").first() === null;
-  },
-});
-
-export const saveMaster = internalMutation({
-  args: { userId: v.string(), email: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { userId, email }) => {
-    if (await ctx.db.query("admins").first()) fail("CONFLICT", "The master admin already exists. Sign in instead.");
-    await ctx.db.insert("admins", { userId, email, role: "master" });
-    return null;
-  },
-});
-
-/** Makes the first person past the access code the master admin. Everyone after is added in the settings. */
-export const createMaster = action({
-  args: { secret: v.string(), name: v.string(), email: v.string(), password: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { secret, password, ...args }) => {
-    if (!await ctx.runQuery(api.admin.needsMaster, { secret })) fail("CONFLICT", "The master admin already exists. Sign in instead.");
-    if (password.length < 8 || password.length > 128) fail("INVALID_INPUT", "The password must be 8 to 128 characters.");
-    await createAdminAccount(ctx, { ...args, password }, account => ctx.runMutation(internal.admin.saveMaster, account));
-    return null;
   },
 });
 

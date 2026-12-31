@@ -1,5 +1,5 @@
 import "server-only";
-import { fetchAction, fetchMutation, fetchQuery } from "convex/nextjs";
+import { fetchMutation, fetchQuery } from "convex/nextjs";
 import { cookies, headers } from "next/headers";
 import { api } from "../../../convex/_generated/api";
 import { serverConfig } from "../config";
@@ -20,7 +20,7 @@ export async function hasAdminPass(): Promise<boolean> {
   return pass ? await fetchQuery(api.admin.passValid, { secret, pass }, { url }) : false;
 }
 
-const clientIp = async () => (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+export const clientIp = async () => (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 
 /** Checks the access code and, when it is right, lets this browser through to the sign-in screen. */
 export async function enterAccessCode(code: string): Promise<boolean> {
@@ -37,11 +37,6 @@ export async function enterAccessCode(code: string): Promise<boolean> {
 export async function needsMaster(): Promise<boolean> {
   const { convexUrl: url, serverSecret: secret } = serverConfig();
   return await fetchQuery(api.admin.needsMaster, { secret }, { url });
-}
-
-export async function createMaster(account: { name: string; email: string; password: string }): Promise<void> {
-  const { convexUrl: url, serverSecret: secret } = serverConfig();
-  await fetchAction(api.admin.createMaster, { secret, ...account }, { url });
 }
 
 /** What is wrong with an address for a sign-in screen, or null when it will do. */

@@ -6,8 +6,8 @@ import { PREVIEW_PATH } from "@/lib/site/preview";
 // subdomains, so a visitor keeps one anonymous id through sign-in, where identify() ties it to their account.
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 
-if ([PREVIEW_PATH, "/reset-password"].includes(window.location.pathname)) {
-  // The site editor's preview is not a visit, and a reset link's address holds its secret token.
+if ([PREVIEW_PATH, "/sign-up", "/reset-password"].includes(window.location.pathname)) {
+  // The site editor's preview is not a visit, and a sign-up or reset link's address holds its secret token.
 } else if (token) {
   posthog.init(token, {
     api_host: "/ahoy", // our reverse proxy to PostHog US, see next.config.ts
