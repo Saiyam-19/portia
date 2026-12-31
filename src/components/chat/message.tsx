@@ -42,7 +42,7 @@ function toBlocks(segments: Segment[]): Block[] {
 const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
 const clock = (date: Date) => date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-/** T3 Code's day-aware stamp: the time today, "yesterday at …", then the date and time. */
+/** T3 Code's day-aware stamp: the time today, "yesterday at …", then the date (always DD/MM) and time. */
 function dayAwareTime(at: number) {
   const date = new Date(at)
   const now = new Date()
@@ -50,7 +50,7 @@ function dayAwareTime(at: number) {
   if (days <= 0) return clock(date)
   if (days === 1) return `yesterday at ${clock(date)}`
   const sameYear = date.getFullYear() === now.getFullYear()
-  return `${date.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })} ${clock(date)}`
+  return `${date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', ...(sameYear ? {} : { year: 'numeric' }) })} ${clock(date)}`
 }
 
 function Timestamp({ at }: { at: number }) {
